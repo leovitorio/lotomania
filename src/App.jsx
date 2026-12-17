@@ -14,6 +14,7 @@ import { sincronizarSorteios } from './lib/sync.js';
 import { showToast } from './lib/toast.js';
 import { useStable } from './lib/useStable.js';
 import { fecharSplash } from './lib/splash.js';
+import { inicializarPush } from './lib/push.js';
 
 /* Carregados só quando usados (deixa a abertura do app mais leve) */
 const AnaliseGeralPage = lazy(() => import('./pages/AnaliseGeralPage.jsx'));
@@ -76,6 +77,7 @@ export default function App() {
 
   /* Carga inicial: a tela de abertura só sai quando dados e telas estão prontos */
   useEffect(() => {
+    inicializarPush();
     const dados = Promise.all([
       sincronizar({ avisarNovos: true }),
       fetchJogos().then(js => js && setJogos(js)),

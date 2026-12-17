@@ -64,6 +64,18 @@ export const saveJogo = jogo =>
 
 export const removeJogo = id => sbDelete('lotomania_jogos', id);
 
+/** Remove a inscrição deste aparelho (função do banco que só apaga o endpoint informado). */
+export async function removeSubscription(endpoint) {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/remover_inscricao_push`, {
+      method: 'POST', headers: SB_HDR, body: JSON.stringify({ p_endpoint: endpoint }),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
 /* ── Notificações: inscrição do aparelho (só INSERT é permitido à chave anon) ── */
 export async function saveSubscription(sub) {
   try {

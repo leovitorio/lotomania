@@ -675,3 +675,26 @@ select option{background:#fff;}
 @media (prefers-reduced-motion:reduce){
   .confirm-overlay,.confirm-card,.modal-overlay.open,.modal-overlay.open .modal{ animation:none; }
 }
+
+/* ═══════════════════════════════════════
+   MENU — INTERRUPTOR DE NOTIFICAÇÕES
+═══════════════════════════════════════ */
+.sidebar-config{ border-top:1px solid var(--border); padding:6px 0; }
+.nav-toggle{ gap:12px; }
+.nav-toggle-texto{ display:flex; flex-direction:column; flex:1; min-width:0; line-height:1.2; }
+.nav-toggle-texto small{ font-size:.66rem; font-weight:500; color:var(--muted2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nav-toggle.ligado .nav-toggle-texto small{ color:var(--green); }
+.nav-toggle.indisponivel{ opacity:.75; }
+.switch{
+  position:relative; flex-shrink:0; width:36px; height:20px; border-radius:99px;
+  background:#d5d5d5; transition:background .2s, opacity .15s; opacity:0;
+}
+.sidebar:hover .switch, .sidebar.open .switch{ opacity:1; }
+.switch-bola{
+  position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+  background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:transform .2s cubic-bezier(.4,0,.2,1);
+}
+.switch.on{ background:var(--green); }
+.switch.on .switch-bola{ transform:translateX(16px); }
+.switch.carregando .switch-bola{ animation:switchPulso .8s ease-in-out infinite; }
+@keyframes switchPulso{ 50%{ opacity:.45; } }

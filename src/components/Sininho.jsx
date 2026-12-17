@@ -1,20 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { pad2, pad4 } from '../lib/draws.js';
-import { ativarNotificacoes, pushStatus, sincronizarInscricao } from '../lib/push.js';
+import { ativarNotificacoes, usePush } from '../lib/push.js';
 import { showToast } from '../lib/toast.js';
 
 const CHAVE = 'lotomania:ultimoConcursoVisto';
 
-const AVISOS = {
-  'ios-install': 'No iPhone: toque em Compartilhar → "Adicionar à Tela de Início" e abra o app pelo ícone para ativar.',
-  unsupported: 'Este navegador não suporta notificações.',
-  denied: 'Notificações bloqueadas. Libere nas configurações do site no navegador.',
-};
-
 /** Sininho do topo: avisa concursos novos desde a última visita e ativa notificações. */
 export default function Sininho({ draws, onOpenDraw }) {
   const [aberto, setAberto] = useState(false);
-  const [status, setStatus] = useState(pushStatus);
+  const push = usePush();
   const [ultimoVisto, setUltimoVisto] = useState(() => {
     const v = parseInt(localStorage.getItem(CHAVE));
     return Number.isFinite(v) ? v : null;
@@ -29,11 +23,6 @@ export default function Sininho({ draws, onOpenDraw }) {
       setUltimoVisto(maxId);
     }
   }, [maxId, ultimoVisto]);
-
-  // Mantém a inscrição deste aparelho salva no Supabase
-  useEffect(() => {
-    if (status === 'granted') sincronizarInscricao();
-  }, [status]);
 
   // Fecha o painel ao clicar fora
   useEffect(() => {
@@ -59,13 +48,7 @@ export default function Sininho({ draws, onOpenDraw }) {
     if (maxId !== null) setUltimoVisto(maxId);
   };
 
-  const ativar = async () => {
-    if (AVISOS[status]) { showToast(AVISOS[status]); return; }
-    const novo = await ativarNotificacoes();
-    if (novo === 'erro') { showToast('⚠️ Não foi possível ativar. Tente de novo.'); return; }
-    setStatus(novo);
-    showToast(novo === 'granted' ? '🔔 Notificações ativadas neste aparelho!' : AVISOS[novo] || 'Notificações não ativadas.');
-  };
+  const ativar = async () => showToast(await ativarNotificacoes());
 
   return (
     <div className="sininho" ref={ref}>
@@ -92,7 +75,7 @@ export default function Sininho({ draws, onOpenDraw }) {
           )}
 
           <div className="sininho-rodape">
-            {status === 'granted' ? (
+            {push.ativo ? (
               <span className="sininho-ok">✓ Notificações ativadas neste aparelho</span>
             ) : (
               <button className="btn btn-sm" style={{ width: '100%' }} onClick={ativar}>
