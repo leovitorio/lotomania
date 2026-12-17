@@ -322,6 +322,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
   const onAddSorteio = useStable(() => setSorteioModal({ draw: null }));
   const onNovoJogo = useStable(() => setJogoModal({ jogo: null }));
   const onEditarJogo = useStable(jogo => setJogoModal({ jogo }));
+  const onSalvarSugestao = useStable(inicial => setJogoModal({ jogo: null, inicial }));
   const onExcluirJogo = useStable(excluirJogo);
   const onUsarJogo = useStable(usarJogo);
 
@@ -367,7 +368,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
         {/* Análise só é montada depois da primeira visita (e mantida depois) */}
         {visitadas.has('analise-geral') && (
           <Suspense fallback={null}>
-            <AnaliseGeralPage active={page === 'analise-geral'} draws={draws} />
+            <AnaliseGeralPage active={page === 'analise-geral'} draws={draws} onSalvarSugestao={onSalvarSugestao} />
           </Suspense>
         )}
       </div>
@@ -386,8 +387,9 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
 
         {jogoModal && (
           <JogoModal
-            key={jogoModal.jogo?.id ?? 'novo'}
+            key={jogoModal.jogo?.id ?? jogoModal.inicial?.nums.join(',') ?? 'novo'}
             jogo={jogoModal.jogo}
+            inicial={jogoModal.inicial}
             onClose={() => setJogoModal(null)}
             onSave={saveJogoHandler}
           />

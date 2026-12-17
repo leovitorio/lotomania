@@ -5,10 +5,10 @@ import { showToast } from '../lib/toast.js';
 import { useLoteria } from '../lib/loteriaContext.js';
 
 /** Cria ou edita um jogo (quantidade de números conforme a loteria). `jogo` = null para novo. */
-export default function JogoModal({ jogo, onClose, onSave }) {
+export default function JogoModal({ jogo, inicial, onClose, onSave }) {
   const { jogoMin, jogoMax, espelho, numeros } = useLoteria();
-  const [nome, setNome] = useState(jogo?.nome || '');
-  const [selected, setSelected] = useState(() => new Set(jogo?.nums || []));
+  const [nome, setNome] = useState(jogo?.nome || inicial?.nome || '');
+  const [selected, setSelected] = useState(() => new Set(jogo?.nums || inicial?.nums || []));
 
   const salvar = modo => {
     if (selected.size < jogoMin || selected.size > jogoMax) {

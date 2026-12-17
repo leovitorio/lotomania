@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import ClassificacaoBloco from '../components/ClassificacaoBloco.jsx';
+import ConjuntosAnalise from '../components/ConjuntosAnalise.jsx';
 import { computeConsecutivos, pad2 } from '../lib/draws.js';
 import { useLoteria } from '../lib/loteriaContext.js';
 import { COR_FAIXAS, GRUPOS, corPorPct } from '../lib/constants.js';
@@ -93,7 +94,7 @@ function Consecutivos({ base }) {
   );
 }
 
-function AnaliseGeralPage({ active, draws }) {
+function AnaliseGeralPage({ active, draws, onSalvarSugestao }) {
   const cfg = useLoteria();
   const [qtdRaw, setQtdRaw] = useState('');
   const qtd = parseInt(qtdRaw);
@@ -119,14 +120,21 @@ function AnaliseGeralPage({ active, draws }) {
         <span style={{ fontSize: '.82rem', color: 'var(--muted)' }}>
           concursos <span style={{ color: 'var(--orange)', fontFamily: mono, fontWeight: 700 }}>{info}</span>
         </span>
-        <button className="btn btn-ghost btn-sm" onClick={() => setQtdRaw('')}>Todos</button>
+        <div className="chips">
+          {['10', '20', '30', ''].map(v => (
+            <button key={v || 'todos'} className={`chip${qtdRaw === v ? ' ativo' : ''}`} onClick={() => setQtdRaw(v)}>
+              {v || 'Todos'}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div>
-        <p style={{ fontSize: '.8rem', color: 'var(--muted)', marginBottom: 18 }}>
+        <p style={{ fontSize: '.8rem', color: 'var(--muted)', margin: '4px 0 18px' }}>
           Classificação de todos os <b style={{ color: 'var(--orange)' }}>{cfg.numeros.length} números</b> da {cfg.nome} ({cfg.intervalo}) nos grupos abaixo.
         </p>
         {GRUPOS.map(g => <ClassificacaoBloco key={g.titulo} grupo={g} nums={cfg.numeros} variante="geral" />)}
+        <ConjuntosAnalise base={base} onSalvar={onSalvarSugestao} />
         <Consecutivos base={base} />
       </div>
     </div>
