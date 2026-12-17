@@ -1,0 +1,2332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lotomania</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,900;1,900&family=JetBrains+Mono:wght@500;700&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --orange:#F7941D; --orange-dk:#d97a10; --orange-lt:#ffa940;
+  --orange-soft:rgba(247,148,29,0.10);
+  --bg:#f2f2f2; --bg2:#ffffff;
+  --surface:#ffffff; --surface2:#f7f7f7;
+  --border:#e0e0e0; --border2:#c8c8c8;
+  --text:#1a1a1a; --muted:#888; --muted2:#bbb;
+  --green:#27ae60; --red:#e74c3c;
+  --sidebar-w:56px; --sidebar-open:210px;
+  --radius:10px;
+}
+
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;overflow-x:hidden;}
+
+/* ═══════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════ */
+.sidebar{
+  width:var(--sidebar-w);
+  min-height:100vh;
+  background:#fff;
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  transition:width .22s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;
+  flex-shrink:0;
+  z-index:100;
+  position:relative;
+}
+.sidebar:hover,.sidebar.open{width:var(--sidebar-open);}
+
+.sidebar-logo{
+  display:flex;align-items:center;gap:10px;
+  padding:16px 14px 12px;
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+  min-height:64px;
+}
+.sidebar-logo svg{width:28px;height:28px;flex-shrink:0;}
+.sidebar-logo-text{
+  font-family:'Inter',sans-serif;
+  font-weight:900;font-style:italic;
+  font-size:1.1rem;color:var(--orange);
+  text-transform:uppercase;letter-spacing:.04em;
+  opacity:0;transition:opacity .15s .05s;
+  white-space:nowrap;
+}
+.sidebar:hover .sidebar-logo-text,
+.sidebar.open .sidebar-logo-text{opacity:1;}
+
+.sidebar-nav{flex:1;padding:10px 0;}
+.nav-item{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 16px;
+  cursor:pointer;
+  border-left:3px solid transparent;
+  transition:background .15s,border-color .15s,color .15s;
+  white-space:nowrap;
+  color:var(--muted);
+  font-size:.875rem;font-weight:600;
+  text-decoration:none;
+  position:relative;
+}
+.nav-item:hover{background:var(--orange-soft);color:var(--text);}
+.nav-item.active{border-left-color:var(--orange);color:var(--orange);background:var(--orange-soft);}
+.nav-icon{font-size:1.1rem;flex-shrink:0;width:24px;text-align:center;}
+.nav-label{opacity:0;transition:opacity .12s .04s;font-size:.85rem;}
+.sidebar:hover .nav-label,
+.sidebar.open .nav-label{opacity:1;}
+
+.sidebar-footer{
+  padding:14px 12px;
+  border-top:1px solid var(--border);
+  white-space:nowrap;
+}
+.storage-info{
+  display:flex;align-items:center;gap:8px;
+  font-size:.7rem;color:var(--muted2);
+}
+.storage-dot{width:7px;height:7px;border-radius:50%;background:var(--muted2);flex-shrink:0;}
+.storage-dot.ok{background:var(--green);}
+.storage-text{opacity:0;transition:opacity .12s .04s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
+.sidebar:hover .storage-text,
+.sidebar.open .storage-text{opacity:1;}
+
+/* ═══════════════════════════════════════
+   MAIN
+═══════════════════════════════════════ */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;}
+
+.topbar{
+  background:#fff;border-bottom:1px solid var(--border);
+  padding:0 24px;height:64px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.topbar-title{font-size:1rem;font-weight:700;color:var(--text);}
+.topbar-sub{font-size:.75rem;color:var(--muted);margin-top:2px;}
+
+.page{display:none;flex:1;padding:24px;overflow-y:auto;}
+.page.active{display:flex;flex-direction:column;}
+
+/* ═══════════════════════════════════════
+   COMPONENTES COMUNS
+═══════════════════════════════════════ */
+.btn{
+  background:var(--orange);color:#fff;border:none;
+  border-radius:var(--radius);padding:8px 18px;
+  font-size:.875rem;font-weight:700;cursor:pointer;
+  transition:background .15s;white-space:nowrap;
+  font-family:'Inter',sans-serif;
+}
+.btn:hover{background:var(--orange-lt);}
+.btn-ghost{background:var(--surface);border:1px solid var(--border);color:var(--muted);}
+.btn-ghost:hover{border-color:var(--orange);color:var(--text);background:var(--orange-soft);}
+.btn-danger{background:#fff;border:1px solid #fcc;color:var(--red);}
+.btn-danger:hover{background:#fff0f0;border-color:var(--red);}
+.btn-sm{padding:5px 12px;font-size:.78rem;}
+
+input[type=text],input[type=number],select{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text);
+  font-family:'Inter',sans-serif;font-size:.875rem;
+  padding:8px 14px;outline:none;transition:border-color .2s;
+}
+input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--orange);}
+select option{background:#fff;}
+
+/* ═══════════════════════════════════════
+   TELA: SORTEIOS
+═══════════════════════════════════════ */
+.drop-zone{
+  width:100%;max-width:520px;align-self:center;
+  border:2px dashed var(--border2);border-radius:14px;
+  padding:44px 24px;text-align:center;cursor:pointer;
+  transition:border-color .2s,background .2s;
+  margin-bottom:24px;position:relative;background:var(--surface);
+}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--orange);background:var(--orange-soft);}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-icon{font-size:2.2rem;margin-bottom:10px;}
+.drop-zone strong{color:var(--text);font-size:1rem;display:block;margin-bottom:5px;font-weight:700;}
+.drop-zone p{color:var(--muted);font-size:.85rem;}
+
+.stats-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+.stat-pill{background:var(--surface);border:1px solid var(--border);border-radius:99px;padding:5px 14px;font-size:.78rem;color:var(--muted);}
+.stat-pill b{color:var(--orange);font-family:'JetBrains Mono',monospace;}
+
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;}
+.controls input[type=text]{flex:1;min-width:140px;}
+.controls input[type=number]{width:80px;}
+
+.results-container{display:flex;flex-direction:column;gap:7px;}
+
+.draw-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:11px 14px;
+  display:flex;align-items:center;gap:12px;
+  transition:border-color .15s,background .15s;cursor:pointer;
+}
+.draw-card:hover{border-color:var(--orange);background:#fffaf5;}
+
+.draw-number{font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--orange);min-width:50px;text-align:right;font-weight:700;}
+.draw-number span{display:block;font-size:.58rem;color:var(--muted2);text-transform:uppercase;letter-spacing:.08em;font-weight:400;}
+
+.balls{display:flex;flex-wrap:wrap;gap:4px;flex:1;}
+.ball{
+  width:28px;height:28px;border-radius:50%;
+  background:#f5f5f5;border:1px solid var(--border);
+  font-family:'JetBrains Mono',monospace;font-size:.65rem;font-weight:700;
+  color:var(--muted);display:flex;align-items:center;justify-content:center;
+}
+.ball.match-green{background:rgba(39,174,96,.12);border-color:var(--green);color:var(--green);}
+
+.pagination{display:flex;gap:5px;align-items:center;justify-content:center;margin-top:20px;flex-wrap:wrap;}
+.page-btn{
+  background:var(--surface);border:1px solid var(--border);color:var(--muted);
+  border-radius:8px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+  font-size:.78rem;cursor:pointer;font-family:'JetBrains Mono',monospace;font-weight:700;transition:all .15s;
+}
+.page-btn:hover{border-color:var(--orange);color:var(--text);}
+.page-btn.active{background:var(--orange);border-color:var(--orange);color:#fff;}
+.page-info{color:var(--muted);font-size:.78rem;padding:0 6px;}
+
+.empty-msg{text-align:center;color:var(--muted);padding:40px 0;font-size:.9rem;}
+
+/* ═══════════════════════════════════════
+   TELA: MEUS JOGOS
+═══════════════════════════════════════ */
+.jogos-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;}
+.jogos-header h2{font-size:1rem;font-weight:700;}
+
+.jogos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;}
+
+.jogo-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:16px;
+  display:flex;flex-direction:column;gap:10px;
+  transition:box-shadow .15s,border-color .15s;
+}
+.jogo-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.08);border-color:var(--border2);}
+
+.jogo-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.jogo-nome{font-weight:700;font-size:.9rem;color:var(--text);}
+.jogo-actions{display:flex;gap:6px;}
+
+.jogo-balls{display:flex;flex-wrap:wrap;gap:4px;}
+.jogo-ball{
+  width:30px;height:30px;border-radius:50%;
+  background:var(--orange);color:#fff;
+  font-family:'JetBrains Mono',monospace;font-size:.65rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+}
+
+.jogo-card-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.jogo-data{font-size:.7rem;color:var(--muted2);}
+
+.jogos-empty{
+  text-align:center;padding:60px 20px;color:var(--muted);
+  grid-column:1/-1;
+}
+.jogos-empty .empty-icon{font-size:2.5rem;margin-bottom:12px;}
+.jogos-empty p{font-size:.9rem;}
+
+/* ═══════════════════════════════════════
+   MODAL GENÉRICO
+═══════════════════════════════════════ */
+.modal-overlay{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,.45);z-index:1000;
+  align-items:center;justify-content:center;padding:16px;
+}
+.modal-overlay.open{display:flex;}
+
+.modal{
+  background:#fff;border:1px solid var(--border2);
+  border-radius:16px;width:100%;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  box-shadow:0 8px 40px rgba(0,0,0,.15);
+}
+.modal-header-bar{
+  background:var(--orange);padding:14px 20px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.modal-header-bar h3{font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:.04em;color:#fff;font-size:.95rem;}
+.modal-close-btn{background:rgba(0,0,0,.15);border:none;color:rgba(255,255,255,.9);font-size:1.2rem;cursor:pointer;padding:2px 10px;border-radius:6px;transition:background .15s;line-height:1.4;}
+.modal-close-btn:hover{background:rgba(0,0,0,.3);}
+
+/* ── Modal de novo/editar jogo ── */
+.modal-jogo{max-width:540px;max-height:90vh;}
+.modal-jogo .modal-body{overflow-y:auto;padding:18px 20px;flex:1;}
+
+.jogo-nome-field{margin-bottom:16px;}
+.jogo-nome-field label{display:block;font-size:.78rem;font-weight:600;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em;}
+.jogo-nome-field input{width:100%;}
+
+.pick-counter{font-size:.8rem;color:var(--muted);margin-bottom:10px;}
+.pick-counter b{color:var(--orange);font-family:'JetBrains Mono',monospace;}
+
+.pick-grid{
+  display:grid;grid-template-columns:repeat(10,1fr);gap:5px;
+  margin-bottom:16px;
+}
+.pick-cell{
+  aspect-ratio:1;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'JetBrains Mono',monospace;font-size:.7rem;font-weight:700;
+  cursor:pointer;border:2px solid var(--border);
+  background:#f5f5f5;color:var(--muted);
+  transition:all .12s;user-select:none;
+}
+.pick-cell:hover{border-color:var(--orange-lt);background:var(--orange-soft);color:var(--orange);}
+.pick-cell.selected{background:var(--orange);border-color:var(--orange-dk);color:#fff;}
+.pick-cell.disabled{opacity:.35;cursor:not-allowed;}
+
+.modal-jogo-footer{
+  padding:14px 20px;border-top:1px solid var(--border);
+  display:flex;justify-content:flex-end;gap:8px;flex-shrink:0;
+}
+
+/* ── Modal atraso sorteio ── */
+.modal-atraso{max-width:820px;height:96vh;}
+.modal-atraso .modal-tabs{display:flex;border-bottom:1px solid var(--border);padding:0 18px;background:var(--surface2);}
+.modal-atraso .modal-tab{
+  background:none;border:none;border-bottom:3px solid transparent;
+  color:var(--muted);font-size:.78rem;font-weight:700;
+  padding:9px 14px;cursor:pointer;transition:all .15s;
+  text-transform:uppercase;letter-spacing:.02em;
+}
+.modal-atraso .modal-tab:hover{color:var(--text);}
+.modal-atraso .modal-tab.active{color:var(--orange);border-bottom-color:var(--orange);}
+.modal-atraso .modal-body{overflow-y:auto;padding:10px 14px;flex:1;display:flex;flex-direction:column;}
+.modal-atraso .modal-body.no-scroll{overflow-y:hidden;}
+
+.modal-ball{
+  width:28px;height:28px;border-radius:50%;
+  font-family:'JetBrains Mono',monospace;font-size:.62rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  border:2px solid var(--border2);background:var(--surface2);color:var(--muted);
+}
+.modal-ball.sorteado{background:var(--orange);border-color:var(--orange-lt);color:#fff;}
+
+.delay-legend{display:flex;gap:5px;align-items:center;margin-bottom:8px;flex-wrap:wrap;}
+.delay-legend span{font-size:.68rem;color:var(--muted);}
+.legend-swatch{width:14px;height:14px;border-radius:3px;display:inline-block;flex-shrink:0;}
+
+.delay-grid{
+  display:grid;grid-template-columns:repeat(10,1fr);
+  grid-template-rows:repeat(10,1fr);
+  gap:2px;flex:1;min-height:0;
+}
+.dg-cell{
+  border-radius:5px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-family:'JetBrains Mono',monospace;font-weight:700;
+  cursor:default;transition:transform .1s;
+  border:2px solid transparent;min-height:0;
+}
+.dg-cell:hover{transform:scale(1.12);z-index:2;}
+.dg-cell .dg-num{font-size:.78rem;line-height:1;}
+.dg-cell .dg-delay{font-size:.6rem;opacity:.85;line-height:1;margin-top:2px;}
+.dg-cell.foi-sorteado{border-color:#27ae60!important;box-shadow:0 0 6px rgba(39,174,96,.5);border-radius:50%!important;}
+
+.ranking-list{display:flex;flex-direction:column;gap:6px;}
+.rank-row{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:8px;padding:7px 12px;border:1px solid var(--border);}
+.rank-pos{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--muted2);min-width:22px;}
+.rank-num{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:.7rem;font-weight:700;}
+.rank-bar-wrap{flex:1;background:var(--border);border-radius:99px;height:6px;overflow:hidden;}
+.rank-bar{height:100%;border-radius:99px;}
+.rank-delay{font-family:'JetBrains Mono',monospace;font-size:.75rem;min-width:58px;text-align:right;}
+.rank-badge{font-size:.62rem;font-weight:700;padding:2px 7px;border-radius:99px;white-space:nowrap;}
+.rank-badge.saiu{background:rgba(247,148,29,.15);color:var(--orange);}
+.rank-badge.nao-saiu{background:#f0f0f0;color:var(--muted);}
+
+/* ── Ranking completo lado a lado ── */
+.rank-dual{
+  display:flex;gap:8px;align-items:flex-start;
+  flex:1;min-height:0;overflow:auto;padding-bottom:6px;
+  -webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;
+}
+.rank-dual::-webkit-scrollbar{height:7px;width:6px;}
+.rank-col{flex:1 0 96px;min-width:96px;display:flex;flex-direction:column;gap:4px;scroll-snap-align:start;}
+.rank-col-head{position:sticky;top:0;background:#fff;padding:2px 2px 6px;z-index:1;border-bottom:1px solid var(--border);margin-bottom:2px;}
+.rank-col-head b{display:block;font-size:.76rem;color:var(--text);line-height:1.15;}
+.rank-col-head span{font-size:.62rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;}
+.rank-row-compact{gap:6px;padding:5px 7px;}
+.rank-row-compact .rank-pos{min-width:15px;}
+.rank-row-compact .rank-num{width:28px;height:28px;flex-shrink:0;}
+.rank-row-compact .rank-delay{min-width:auto;font-size:.68rem;margin-left:auto;}
+.rank-row.saiu-bg{background:rgba(39,174,96,.16);border-color:var(--green);}
+.rank-row.selectable{cursor:pointer;}
+.rank-row.selectable:hover{border-color:var(--orange);}
+.rank-row.sel{outline:2px solid var(--orange);outline-offset:-2px;box-shadow:0 0 0 3px rgba(247,148,29,.18);}
+.rank-status{width:11px;height:11px;border-radius:3px;flex-shrink:0;display:inline-block;}
+.rank-status.saiu{background:var(--green);}
+.rank-status.nao-saiu{background:var(--muted2);}
+@media(max-width:480px){
+  .rank-col-head span{display:none;}
+  .rank-row-compact{padding:5px 5px;gap:4px;}
+  .rank-col{flex:1 0 82px;min-width:82px;}
+  .rank-row-compact .rank-num{width:25px;height:25px;font-size:.58rem;}
+  .rank-row-compact .rank-delay{font-size:.62rem;}
+}
+
+/* ═══════════════════════════════════════
+   PREMIAÇÃO
+═══════════════════════════════════════ */
+@keyframes pulse15{ 0%,100%{box-shadow:0 0 0 0 rgba(230,126,34,.5);} 50%{box-shadow:0 0 0 7px rgba(230,126,34,0);} }
+@keyframes pulse16{ 0%,100%{box-shadow:0 0 0 0 rgba(233,30,140,.5);} 50%{box-shadow:0 0 0 7px rgba(233,30,140,0);} }
+@keyframes pulse17{ 0%,100%{box-shadow:0 0 0 0 rgba(0,188,212,.5);}  50%{box-shadow:0 0 0 7px rgba(0,188,212,0);}  }
+@keyframes pulse18{ 0%,100%{box-shadow:0 0 0 0 rgba(41,128,185,.5);} 50%{box-shadow:0 0 0 7px rgba(41,128,185,0);} }
+@keyframes pulse19{ 0%,100%{box-shadow:0 0 0 0 rgba(142,68,173,.5);} 50%{box-shadow:0 0 0 7px rgba(142,68,173,0);} }
+@keyframes pulseStar{ 0%,100%{box-shadow:0 0 0 0 rgba(255,215,0,.7);} 50%{box-shadow:0 0 0 9px rgba(255,215,0,0);} }
+@keyframes starSpin{ 0%{transform:scale(1) rotate(0deg);} 50%{transform:scale(1.35) rotate(180deg);} 100%{transform:scale(1) rotate(360deg);} }
+
+.draw-card.p15{ border-color:#e67e22!important; background:#fff8f3!important; animation:pulse15 1.6s ease-in-out infinite; }
+.draw-card.p16{ border-color:#e91e8c!important; background:#fff0f7!important; animation:pulse16 1.6s ease-in-out infinite; }
+.draw-card.p17{ border-color:#00bcd4!important; background:#f0fdff!important; animation:pulse17 1.6s ease-in-out infinite; }
+.draw-card.p18{ border-color:#2980b9!important; background:#f0f7ff!important; animation:pulse18 1.6s ease-in-out infinite; }
+.draw-card.p19{ border-color:#8e44ad!important; background:#f9f0ff!important; animation:pulse19 1.6s ease-in-out infinite; }
+.draw-card.jackpot{ border-color:#FFD700!important; background:#fffdf0!important; animation:pulseStar 1.4s ease-in-out infinite; }
+.card-star{ font-size:1rem; animation:starSpin 2s linear infinite; display:inline-block; flex-shrink:0; }
+
+/* ═══════════════════════════════════════
+   TOAST
+═══════════════════════════════════════ */
+#toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:#1a1a1a;color:#fff;padding:9px 20px;border-radius:99px;
+  font-size:.8rem;font-weight:600;white-space:nowrap;
+  box-shadow:0 4px 20px rgba(0,0,0,.2);z-index:9999;
+  opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;
+}
+
+/* ═══════════════════════════════════════
+   SCROLLBAR
+═══════════════════════════════════════ */
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+@keyframes jackpotFlash{
+  0%,100%{background:var(--bg);}
+  15%{background:#fff7cc;}
+  30%{background:var(--bg);}
+  50%{background:#ffe066;}
+  65%{background:var(--bg);}
+  82%{background:#fff0a0;}
+}
+
+/* ═══════════════════════════════════════
+   RESPONSIVO — TABLET (≤768px)
+═══════════════════════════════════════ */
+@media(max-width:768px){
+  :root{ --sidebar-w:0px; --sidebar-open:220px; }
+
+  body{ flex-direction:column; }
+
+  /* Sidebar vira overlay deslizante */
+  .sidebar{
+    position:fixed; left:0; top:0; bottom:0;
+    width:0; min-height:100vh;
+    box-shadow:none; z-index:200;
+    border-right:none;
+    transition:width .25s cubic-bezier(.4,0,.2,1), box-shadow .25s;
+  }
+  .sidebar.open{
+    width:var(--sidebar-open);
+    box-shadow:4px 0 24px rgba(0,0,0,.18);
+    border-right:1px solid var(--border);
+  }
+  .sidebar.open .sidebar-logo-text,
+  .sidebar.open .nav-label,
+  .sidebar.open .storage-text{ opacity:1; }
+
+  /* Overlay escuro atrás da sidebar */
+  .sidebar-backdrop{
+    display:none; position:fixed; inset:0;
+    background:rgba(0,0,0,.35); z-index:199;
+  }
+  .sidebar-backdrop.visible{ display:block; }
+
+  /* Topbar com hamburguer */
+  .main{ width:100%; }
+  .topbar{ padding:0 16px; gap:10px; }
+  .topbar-title{ font-size:.9rem; }
+  .topbar-sub{ font-size:.68rem; }
+
+  /* Hamburguer */
+  #menuToggle{
+    display:flex; flex-direction:column; justify-content:center;
+    gap:5px; width:36px; height:36px; cursor:pointer;
+    flex-shrink:0; padding:4px;
+  }
+  #menuToggle span{
+    display:block; height:2.5px; border-radius:2px;
+    background:var(--text); transition:all .2s;
+  }
+
+  /* Pages */
+  .page{ padding:14px; }
+
+  /* Stats bar empilha melhor */
+  .stats-bar{ gap:6px; }
+  .stat-pill{ font-size:.72rem; padding:4px 10px; }
+
+  /* Controles empilham */
+  .controls{ gap:6px; }
+  .controls input[type=text]{ min-width:0; width:100%; flex:none; }
+  .controls select{ min-width:0; flex:1; }
+  .controls input[type=number]{ width:70px; }
+
+  /* Cards de sorteio — bolas menores */
+  .ball{ width:24px; height:24px; font-size:.58rem; }
+  .draw-card{ padding:9px 10px; gap:8px; }
+  .draw-number{ min-width:42px; font-size:.7rem; }
+
+  /* Jogos grid — 1 coluna */
+  .jogos-grid{ grid-template-columns:1fr; }
+
+  /* Modal atraso — tela cheia */
+  .modal-atraso{ height:100dvh; max-width:100%; border-radius:0; }
+  .modal-overlay{ padding:0; }
+  .modal-jogo{ max-width:100%; border-radius:0; max-height:100dvh; }
+  .modal-jogo .modal-body{ padding:14px 12px; }
+
+  /* Pick grid — células maiores para toque */
+  .pick-grid{ gap:5px; }
+  .pick-cell{ font-size:.75rem; border-radius:8px; border-width:2px; min-height:36px; }
+
+  /* Footer modal empilha */
+  .modal-jogo-footer{ flex-wrap:wrap; gap:8px; }
+  .modal-jogo-footer .btn{ flex:1; text-align:center; justify-content:center; }
+
+  /* Rank row compacto */
+  .rank-delay{ min-width:44px; font-size:.68rem; }
+  .rank-badge{ display:none; }
+
+  /* Delay grid — fonte menor */
+  .dg-cell .dg-num{ font-size:.65rem; }
+  .dg-cell .dg-delay{ font-size:.48rem; }
+
+  /* Jogo card */
+  .jogo-card{ padding:12px 14px; }
+  .jogo-ball{ width:26px; height:26px; font-size:.58rem; }
+}
+
+/* ═══════════════════════════════════════
+   RESPONSIVO — MOBILE PEQUENO (≤480px)
+═══════════════════════════════════════ */
+@media(max-width:480px){
+  .page{ padding:10px; }
+
+  .stats-bar{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .stat-pill{ text-align:center; border-radius:8px; }
+
+  /* Bolas ainda menores */
+  .ball{ width:22px; height:22px; font-size:.55rem; }
+  .draw-card{ padding:8px; gap:6px; }
+  .draw-number{ min-width:36px; font-size:.65rem; }
+
+  /* Botões footer modal empilham */
+  .modal-jogo-footer{ flex-wrap:wrap; }
+  .modal-jogo-footer .btn{ flex:1; text-align:center; }
+
+  /* Pick grid mobile — células confortáveis para toque */
+  .modal-jogo .modal-body{ padding:12px 10px; }
+  .pick-grid{ gap:4px; }
+  .pick-cell{ font-size:.72rem; min-height:34px; border-radius:7px; }
+  .pick-counter{ font-size:.82rem; margin-bottom:8px; }
+  .jogo-nome-field{ margin-bottom:12px; }
+  .jogo-nome-field input{ font-size:.9rem; padding:10px 12px; }
+
+  /* Topbar */
+  .topbar{ height:54px; padding:0 12px; }
+  .topbar-title{ font-size:.85rem; }
+  .topbar-sub{ display:none; }
+
+  /* Modal tabs scroll horizontal */
+  .modal-atraso .modal-tabs{ overflow-x:auto; padding:0 12px; gap:0; }
+  .modal-atraso .modal-tab{ padding:9px 10px; font-size:.7rem; white-space:nowrap; }
+
+  /* Grade de atraso — fonte compacta mas visível */
+  .dg-cell .dg-delay{ display:block; font-size:.44rem; opacity:.85; }
+  .dg-cell .dg-num{ font-size:.68rem; }
+
+  /* Jogo balls menores */
+  .jogo-ball{ width:24px; height:24px; font-size:.55rem; }
+
+  /* Análise geral — blocos compactos */
+  .analise-bloco{ padding:12px 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- BACKDROP SIDEBAR MOBILE -->
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <svg viewBox="0 0 28 28" fill="none">
+      <circle cx="8.5" cy="8.5" r="7" fill="#F7941D" opacity=".9"/>
+      <circle cx="19.5" cy="8.5" r="7" fill="#F7941D" opacity=".6"/>
+      <circle cx="8.5" cy="19.5" r="7" fill="#F7941D" opacity=".5"/>
+      <circle cx="19.5" cy="19.5" r="7" fill="#F7941D" opacity=".75"/>
+      <circle cx="14" cy="14" r="3.5" fill="#F7941D" opacity=".35"/>
+    </svg>
+    <span class="sidebar-logo-text">Lotomania</span>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-item active" onclick="goPage('sorteios',this)" data-page="sorteios">
+      <span class="nav-icon">📋</span>
+      <span class="nav-label">Sorteios</span>
+    </div>
+    <div class="nav-item" onclick="goPage('jogos',this)" data-page="jogos">
+      <span class="nav-icon">🎯</span>
+      <span class="nav-label">Meus Jogos</span>
+    </div>
+    <div class="nav-item" onclick="goPage('analise-geral',this)" data-page="analise-geral">
+      <span class="nav-icon">🔬</span>
+      <span class="nav-label">Análise Geral</span>
+    </div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="storage-info">
+      <div class="storage-dot" id="storageDot"></div>
+      <span class="storage-text" id="storageText">Sem dados salvos</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div id="menuToggle" onclick="toggleSidebar()" title="Menu" style="display:none;">
+      <span></span><span></span><span></span>
+    </div>
+    <div style="flex:1;min-width:0;">
+      <div class="topbar-title" id="topbarTitle">Sorteios</div>
+      <div class="topbar-sub" id="topbarSub">Carregue o arquivo de resultados</div>
+    </div>
+    <div id="topbarActions"></div>
+    <button id="btnFullscreen" onclick="toggleFullscreen()" title="Tela cheia"
+      style="background:none;border:1px solid var(--border);border-radius:8px;
+      width:34px;height:34px;cursor:pointer;display:flex;align-items:center;
+      justify-content:center;font-size:1rem;color:var(--muted);transition:all .15s;
+      flex-shrink:0;margin-left:8px;">⛶</button>
+  </div>
+
+  <!-- ── TELA SORTEIOS ── -->
+  <div class="page active" id="page-sorteios">
+
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".txt">
+      <div class="drop-icon">📂</div>
+      <strong>Selecione o arquivo de resultados</strong>
+      <p>Arraste ou clique para escolher o .txt</p>
+    </div>
+
+    <div class="stats-bar" id="statsBar" style="display:none;">
+      <div class="stat-pill">Sorteios: <b id="statTotal">—</b></div>
+      <div class="stat-pill">Concurso <b id="statMin">—</b> ao <b id="statMax">—</b></div>
+      <div class="stat-pill">Mais frequente: <b id="statHot">—</b></div>
+      <div class="stat-pill">Menos frequente: <b id="statCold">—</b></div>
+    </div>
+
+    <div class="controls" id="controls" style="display:none;">
+      <input type="text" id="searchInput" placeholder="Buscar concurso ou número…" oninput="applyFiltersDebounced()">
+      <select id="orderSelect" onchange="applyFilters()">
+        <option value="desc">Mais recentes primeiro</option>
+        <option value="asc">Mais antigos primeiro</option>
+      </select>
+      <input type="number" id="perPage" value="30" min="10" max="200" step="10" title="Por página" onchange="applyFilters()">
+      <button class="btn btn-ghost" onclick="openAddSorteioModal()" title="Adicionar sorteio manualmente">＋ Sorteio</button>
+      <label class="btn btn-ghost" style="cursor:pointer;position:relative;overflow:hidden;" title="Substituir pelo arquivo atualizado">
+        🔄 Atualizar
+        <input type="file" accept=".txt" onchange="handleUpdate(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;">
+      </label>
+    </div>
+
+    <div id="legendaPremiacao" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);font-size:.74rem;">
+      <div id="bannerParabens" style="display:none;width:100%;margin-bottom:8px;padding:14px 18px;border-radius:10px;font-size:.95rem;font-weight:700;line-height:1.5;letter-spacing:.01em;"></div>
+      <span style="color:var(--muted);font-weight:600;flex-shrink:0;">Premiação:</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#FFD700;display:inline-block;flex-shrink:0;"></span><span style="color:#999;">0</span><b style="color:#b8960c;">Jackpot ⭐</b></span>
+      <span style="color:var(--muted2);">·</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#e67e22;display:inline-block;flex-shrink:0;"></span><span style="color:#999;">15</span><b style="color:#e67e22;">acertos</b></span>
+      <span style="color:var(--muted2);">·</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#e91e8c;display:inline-block;flex-shrink:0;"></span><span style="color:#999;">16</span><b style="color:#e91e8c;">acertos</b></span>
+      <span style="color:var(--muted2);">·</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#00bcd4;display:inline-block;flex-shrink:0;"></span><span style="color:#999;">17</span><b style="color:#00bcd4;">acertos</b></span>
+      <span style="color:var(--muted2);">·</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#2980b9;display:inline-block;flex-shrink:0;"></span><span style="color:#999;">18</span><b style="color:#2980b9;">acertos</b></span>
+      <span style="color:var(--muted2);">·</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#8e44ad;display:inline-block;flex-shrink:0;"></span><span style="color:#999;">19</span><b style="color:#8e44ad;">acertos</b></span>
+      <span style="color:var(--muted2);">·</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#FFD700;display:inline-block;flex-shrink:0;"></span><span style="color:#999;">20</span><b style="color:#b8960c;">Jackpot ⭐</b></span>
+      <span style="color:var(--muted2);">·</span>
+      <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:50%;background:#e0e0e0;display:inline-block;flex-shrink:0;"></span><span style="color:#bbb;">1–14 sem prêmio</span></span>
+    </div>
+
+    <div class="results-container" id="results"></div>
+    <div class="pagination" id="pagination"></div>
+
+  </div><!-- /page-sorteios -->
+
+  <!-- ── TELA MEUS JOGOS ── -->
+  <div class="page" id="page-jogos">
+    <div class="jogos-header">
+      <h2>Meus Jogos</h2>
+      <button class="btn" onclick="openJogoModal()">＋ Novo Jogo</button>
+    </div>
+    <div class="jogos-grid" id="jogosGrid"></div>
+  </div>
+
+  <!-- ── TELA ANÁLISE GERAL ── -->
+  <div class="page" id="page-analise-geral">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px;padding:14px 18px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);">
+      <span style="font-size:.82rem;font-weight:600;color:var(--muted);white-space:nowrap;">Analisar os últimos</span>
+      <input type="number" id="analiseQtd" value="" min="1" max="9999" placeholder="Todos"
+        style="width:100px;"
+        oninput="renderAnaliseGeral()"
+        title="Deixe vazio para analisar todos os concursos">
+      <span style="font-size:.82rem;color:var(--muted);">concursos <span id="analiseQtdInfo" style="color:var(--orange);font-family:'JetBrains Mono',monospace;font-weight:700;"></span></span>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('analiseQtd').value='';renderAnaliseGeral();">Todos</button>
+    </div>
+    <div id="analiseGeralContent"></div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ═══ MODAL: ATRASO ═══ -->
+<div class="modal-overlay" id="modalAtraso" onclick="closeAtrasoModal(event)">
+  <div class="modal modal-atraso">
+    <div class="modal-header-bar">
+      <h3>Concurso <span id="mTitle">—</span></h3>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="modal-close-btn" onclick="editCurrentSorteio()" title="Editar concurso">✏️</button>
+        <button class="modal-close-btn" onclick="deleteCurrentSorteio()" title="Excluir concurso">🗑️</button>
+        <button class="modal-close-btn" onclick="closeAtrasoModalDirect()" title="Fechar">✕</button>
+      </div>
+    </div>
+    <div style="font-size:.72rem;color:rgba(255,255,255,.75);padding:4px 20px 8px;background:var(--orange);flex-shrink:0;" id="mSubtitle"></div>
+    <div class="modal-atraso modal-tabs" style="height:auto;overflow:visible;">
+      <button class="modal-tab active" onclick="switchTab('grade',this)">Grade de Atraso</button>
+      <button class="modal-tab" onclick="switchTab('ranking',this)">Ranking Top 20</button>
+      <button class="modal-tab" onclick="switchTab('ranking-full',this)">Ranking Completo</button>
+      <button class="modal-tab" onclick="switchTab('analise',this)">Análise</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- ═══ MODAL: NOVO/EDITAR JOGO ═══ -->
+<div class="modal-overlay" id="modalJogo" onclick="closeJogoModal(event)">
+  <div class="modal modal-jogo">
+    <div class="modal-header-bar">
+      <h3 id="jogoModalTitle">Novo Jogo</h3>
+      <button class="modal-close-btn" onclick="closeJogoModalDirect()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="jogo-nome-field">
+        <label>Nome do jogo</label>
+        <input type="text" id="jogoNome" placeholder="Ex: Jogo da família, Sorte grande…" maxlength="40">
+      </div>
+      <div class="pick-counter">Selecionados: <b id="pickCount">0</b> / 50</div>
+      <div class="pick-grid" id="pickGrid"></div>
+    </div>
+    <div class="modal-jogo-footer">
+      <button class="btn btn-ghost" onclick="closeJogoModalDirect()">Cancelar</button>
+      <button class="btn btn-ghost" onclick="salvarJogo('espelho')" title="Salva este jogo e um segundo com os 50 números restantes">🪞 Criar Espelho</button>
+      <button class="btn" onclick="salvarJogo('normal')">Salvar Jogo</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL: ADICIONAR SORTEIO ═══ -->
+<div class="modal-overlay" id="modalAddSorteio" onclick="closeAddSorteioModal(event)">
+  <div class="modal modal-jogo">
+    <div class="modal-header-bar">
+      <h3 id="addSorteioTitle">Adicionar Sorteio</h3>
+      <button class="modal-close-btn" onclick="closeAddSorteioModalDirect()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="jogo-nome-field">
+        <label>Número do concurso</label>
+        <input type="number" id="sorteioId" placeholder="Ex: 2940" min="1" style="width:100%;">
+      </div>
+      <div class="pick-counter">Números sorteados: <b id="sorteioPickCount">0</b> / 20</div>
+      <div class="pick-grid" id="sorteioPickGrid"></div>
+    </div>
+    <div class="modal-jogo-footer">
+      <button class="btn btn-ghost" onclick="closeAddSorteioModalDirect()">Cancelar</button>
+      <button class="btn" id="salvarSorteioBtn" onclick="salvarSorteioManual()">Salvar Sorteio</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL: CONFIRMAÇÃO ═══ -->
+<div class="modal-overlay" id="modalConfirm" onclick="closeConfirm(event)" style="z-index:1100;">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-header-bar">
+      <h3 id="confirmTitle">Confirmar</h3>
+      <button class="modal-close-btn" onclick="closeConfirmDirect()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:20px;">
+      <p id="confirmMsg" style="font-size:.9rem;color:var(--text);line-height:1.55;"></p>
+    </div>
+    <div class="modal-jogo-footer">
+      <button class="btn btn-ghost" onclick="closeConfirmDirect()">Cancelar</button>
+      <button class="btn" id="confirmOkBtn" onclick="confirmProceed()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════
+   ESTADO GLOBAL
+═══════════════════════════════════════ */
+let allDraws = [], drawsSorted = [], filtered = [];
+let currentPage = 1;
+let currentTab = 'grade';
+let currentModalDraw = null;
+let meusJogos = [];
+let editingJogoId = null;
+let pickSelected = new Set();
+let rankSelected = new Set();   // números destacados no Ranking Completo
+
+// Caches de performance
+let _delayCache = new Map();       // drawId → delay[]
+let _drawIndexMap = new Map();     // drawId → índice em drawsSorted
+let _delayColorCache = new Map();  // "delay:max" → {bg,text}
+
+function invalidateCaches(){
+  _delayCache.clear();
+  _drawIndexMap.clear();
+  _delayColorCache.clear();
+}
+
+/* ═══════════════════════════════════════
+   NAVEGAÇÃO
+═══════════════════════════════════════ */
+const pagesMeta = {
+  sorteios:      { title:'Sorteios',       sub: () => allDraws.length ? `${allDraws.length.toLocaleString('pt-BR')} concursos carregados` : 'Carregue o arquivo de resultados' },
+  jogos:         { title:'Meus Jogos',     sub: () => `${meusJogos.length} jogo(s) cadastrado(s)` },
+  'analise-geral': { title:'Análise Geral', sub: () => 'Classificação dos 100 números da Lotomania (00–99)' },
+};
+
+function goPage(name, navEl) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (navEl) navEl.classList.add('active');
+  else document.querySelector(`[data-page="${name}"]`)?.classList.add('active');
+  const meta = pagesMeta[name];
+  document.getElementById('topbarTitle').textContent = meta.title;
+  document.getElementById('topbarSub').textContent = meta.sub();
+  if (name === 'jogos') renderJogos();
+  if (name === 'analise-geral') renderAnaliseGeral();
+  closeSidebar();
+}
+
+/* ═══════════════════════════════════════
+   SUPABASE
+═══════════════════════════════════════ */
+const SB_URL  = 'https://gkrcfnnhbxrcxnyjnukw.supabase.co';
+const SB_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdrcmNmbm5oYnhyY3hueWpudWt3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxNzY0OTksImV4cCI6MjA5NTc1MjQ5OX0.Wq__A2XOmo4u_0KMRcs6VEvwklYLBWIBagGMn3LLsPk';
+const SB_HDR  = { 'Content-Type':'application/json', 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` };
+
+async function sbGet(table, query=''){
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/${table}${query}`, { headers: SB_HDR });
+    if (!r.ok) {
+      const err = await r.text();
+      console.error(`sbGet ${table}:`, r.status, err);
+      return null;
+    }
+    return await r.json();
+  } catch(e){ console.error(`sbGet ${table} network:`, e); return null; }
+}
+
+async function sbUpsert(table, body){
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/${table}`, {
+      method: 'POST',
+      headers: { ...SB_HDR, 'Prefer': 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      const err = await r.text();
+      console.error(`sbUpsert ${table}:`, r.status, err);
+      showToast(`⚠️ Supabase erro ${r.status}: ${err.slice(0,80)}`);
+      return false;
+    }
+    return true;
+  } catch(e){ console.error(`sbUpsert ${table} network:`, e); return false; }
+}
+
+async function sbDelete(table, id){
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/${table}?id=eq.${id}`, {
+      method: 'DELETE', headers: SB_HDR,
+    });
+    if (!r.ok) {
+      const err = await r.text();
+      console.error(`sbDelete ${table}:`, r.status, err);
+      return false;
+    }
+    return true;
+  } catch(e){ console.error(`sbDelete ${table} network:`, e); return false; }
+}
+
+/* ═══════════════════════════════════════
+   INDICADOR DE CONEXÃO
+═══════════════════════════════════════ */
+function updateStorageIndicator(online, atualizado_em) {
+  const dot  = document.getElementById('storageDot');
+  const text = document.getElementById('storageText');
+  if (online) {
+    dot.classList.add('ok');
+    text.textContent = `Supabase · ${atualizado_em||''}`;
+  } else {
+    dot.classList.remove('ok');
+    text.textContent = 'Supabase indisponível';
+  }
+}
+
+/* ═══════════════════════════════════════
+   UPLOAD / PARSE (primeiro carregamento)
+═══════════════════════════════════════ */
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+document.getElementById('fileInput').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+function loadFile(file) {
+  const r = new FileReader();
+  r.onload = e => parseData(e.target.result);
+  r.readAsText(file, 'UTF-8');
+}
+
+async function parseData(text) {
+  const re = /^(\d+)\s*-\s*([\d,\s]+)/;
+  allDraws = [];
+  text.split('\n').forEach(line => {
+    const m = line.trim().match(re);
+    if (!m) return;
+    const nums = m[2].split(',').map(n => n.trim()).filter(Boolean).map(Number);
+    if (nums.length === 20) {
+      const draw = { id: parseInt(m[1]), nums };
+      draw._numSet = new Set(nums);
+      allDraws.push(draw);
+    }
+  });
+  if (!allDraws.length) { alert('Nenhum resultado encontrado.'); return; }
+
+  drawsSorted = [...allDraws].sort((a,b) => a.id - b.id);
+  invalidateCaches();
+  // Reconstrói índice rápido
+  drawsSorted.forEach((d,i) => _drawIndexMap.set(d.id, i));
+  computeStats();
+  document.getElementById('dropZone').style.display = 'none';
+  document.getElementById('statsBar').style.display = 'flex';
+  document.getElementById('controls').style.display = 'flex';
+  document.getElementById('topbarSub').textContent = pagesMeta.sorteios.sub();
+  applyFilters();
+
+  // Salva no Supabase
+  showToast('🔄 Salvando no Supabase...');
+  const ok = await sbUpsert('lotomania_resultados', {
+    id: 1,
+    conteudo: text,
+    atualizado_em: new Date().toISOString(),
+  });
+  const agora = new Date().toLocaleString('pt-BR');
+  updateStorageIndicator(ok, agora);
+  showToast(ok ? '✓ Dados salvos no Supabase!' : '⚠️ Erro ao salvar no Supabase.');
+}
+
+/* ═══════════════════════════════════════
+   ATUALIZAR — merge com Supabase
+═══════════════════════════════════════ */
+async function handleUpdate(input) {
+  if (!input.files[0]) return;
+  input.value = '';
+  showToast('🔄 Verificando sorteios existentes no Supabase...');
+
+  const r = new FileReader();
+  r.onload = async e => {
+    const textoNovo = e.target.result;
+    const re = /^(\d+)\s*-\s*([\d,\s]+)/;
+
+    // Parse do arquivo novo
+    const drawsNovos = [];
+    textoNovo.split('\n').forEach(line => {
+      const m = line.trim().match(re);
+      if (!m) return;
+      const nums = m[2].split(',').map(n => n.trim()).filter(Boolean).map(Number);
+      if (nums.length === 20) drawsNovos.push({ id: parseInt(m[1]), nums });
+    });
+    if (!drawsNovos.length) { showToast('⚠️ Nenhum sorteio válido no arquivo.'); return; }
+
+    // Busca conteúdo atual no Supabase
+    const sbData = await sbGet('lotomania_resultados', '?id=eq.1&select=conteudo');
+    if (!sbData || !sbData.length) {
+      showToast('⚠️ Supabase indisponível. Tente novamente.');
+      return;
+    }
+
+    // Parse do que já existe no Supabase
+    const idsExistentes = new Set();
+    const drawsExistentes = [];
+    if (sbData[0].conteudo) {
+      sbData[0].conteudo.split('\n').forEach(line => {
+        const m = line.trim().match(re);
+        if (!m) return;
+        const nums = m[2].split(',').map(n => n.trim()).filter(Boolean).map(Number);
+        if (nums.length === 20) {
+          const id = parseInt(m[1]);
+          idsExistentes.add(id);
+          drawsExistentes.push({ id, nums });
+        }
+      });
+    }
+
+    // Filtra apenas os novos
+    const drawsSoNovos = drawsNovos.filter(d => !idsExistentes.has(d.id));
+    if (!drawsSoNovos.length) {
+      showToast('✓ Nenhum sorteio novo — Supabase já está atualizado!');
+      return;
+    }
+
+    // Merge ordenado
+    const drawsMerge = [...drawsExistentes, ...drawsSoNovos].sort((a,b) => a.id - b.id);
+
+    // Reconstrói texto e salva no Supabase
+    const textoFinal = drawsMerge
+      .map(d => `${d.id} - ${d.nums.map(n => String(n).padStart(2,'0')).join(',')}`)
+      .join('\n');
+
+    const ok = await sbUpsert('lotomania_resultados', {
+      id: 1,
+      conteudo: textoFinal,
+      atualizado_em: new Date().toISOString(),
+    });
+
+    if (!ok) { showToast('⚠️ Erro ao salvar no Supabase.'); return; }
+
+    // Atualiza estado local
+    allDraws = drawsMerge;
+    drawsSorted = [...drawsMerge].sort((a,b) => a.id - b.id);
+    invalidateCaches();
+    drawsSorted.forEach((d,i) => _drawIndexMap.set(d.id, i));
+    computeStats();
+    document.getElementById('dropZone').style.display = 'none';
+    document.getElementById('statsBar').style.display = 'flex';
+    document.getElementById('controls').style.display = 'flex';
+    document.getElementById('topbarSub').textContent = pagesMeta.sorteios.sub();
+    const agora = new Date().toLocaleString('pt-BR');
+    updateStorageIndicator(true, agora);
+    applyFilters();
+
+    showToast(`✓ ${drawsSoNovos.length} sorteio(s) novo(s) — total: ${drawsMerge.length} — Supabase atualizado!`);
+  };
+
+  r.readAsText(input.files[0], 'UTF-8');
+}
+
+function computeStats() {
+  const freq = Array(100).fill(0);
+  allDraws.forEach(d => d.nums.forEach(n => freq[n]++));
+  const ids = allDraws.map(d => d.id);
+  const hot  = freq.indexOf(Math.max(...freq));
+  const cold = freq.indexOf(Math.min(...freq));
+  document.getElementById('statTotal').textContent = allDraws.length.toLocaleString('pt-BR');
+  document.getElementById('statMin').textContent   = Math.min(...ids);
+  document.getElementById('statMax').textContent   = Math.max(...ids);
+  document.getElementById('statHot').textContent   = String(hot).padStart(2,'0') + ` (${freq[hot]}×)`;
+  document.getElementById('statCold').textContent  = String(cold).padStart(2,'0') + ` (${freq[cold]}×)`;
+}
+
+/* ═══════════════════════════════════════
+   FILTROS / RENDER SORTEIOS
+═══════════════════════════════════════ */
+// Debounce para o campo de busca
+let _filterTimer = null;
+function applyFiltersDebounced(){ clearTimeout(_filterTimer); _filterTimer = setTimeout(applyFilters, 180); }
+
+function applyFilters() {
+  const q     = document.getElementById('searchInput').value.trim();
+  const order = document.getElementById('orderSelect').value;
+  currentPage = 1;
+  const searchNums = q.match(/\d+/g)?.map(Number) || [];
+  const qDigits    = q.replace(/\D/g,'');
+
+  filtered = allDraws.filter(d => {
+    if (!q) return true;
+    if (qDigits && String(d.id).includes(qDigits)) return true;
+    if (searchNums.length) {
+      if (!d._numSet) d._numSet = new Set(d.nums);
+      return searchNums.every(n => d._numSet.has(n));
+    }
+    return false;
+  });
+  filtered = [...filtered].sort((a,b) => order === 'desc' ? b.id-a.id : a.id-b.id);
+  document.getElementById('legendaPremiacao').style.display = 'none';
+  document.getElementById('bannerParabens').style.display = 'none';
+  renderSorteiosPage();
+}
+
+function renderSorteiosPage() {
+  const perPage    = Math.max(10, parseInt(document.getElementById('perPage').value)||30);
+  const totalPages = Math.max(1, Math.ceil(filtered.length/perPage));
+  if (currentPage > totalPages) currentPage = totalPages;
+  const slice = filtered.slice((currentPage-1)*perPage, currentPage*perPage);
+  const c = document.getElementById('results');
+  c.innerHTML = slice.length
+    ? slice.map(d => renderDrawCard(d)).join('')
+    : '<div class="empty-msg">Nenhum sorteio encontrado.</div>';
+  renderPagination(totalPages);
+}
+
+function renderDrawCard(draw) {
+  const balls = draw.nums.map(n =>
+    `<div class="ball">${String(n).padStart(2,'0')}</div>`
+  ).join('');
+  return `
+    <div class="draw-card" onclick="openAtrasoModal(${draw.id})" title="Ver atraso dos números">
+      <div class="draw-number"><span>concurso</span>${String(draw.id).padStart(4,'0')}</div>
+      <div class="balls">${balls}</div>
+      <div style="color:var(--muted2);font-size:.9rem;padding-left:4px">›</div>
+    </div>`;
+}
+
+function renderPagination(totalPages) {
+  const pg = document.getElementById('pagination');
+  if (totalPages <= 1) { pg.innerHTML=''; return; }
+  const p = currentPage;
+  let pages = new Set([1, totalPages, p]);
+  for (let i=Math.max(1,p-2);i<=Math.min(totalPages,p+2);i++) pages.add(i);
+  pages = [...pages].sort((a,b)=>a-b);
+  let html = `<button class="page-btn" onclick="goSorteiosPage(${p-1})" ${p===1?'disabled':''}>‹</button>`;
+  let prev = null;
+  pages.forEach(n=>{
+    if (prev!==null && n-prev>1) html+=`<span class="page-info">…</span>`;
+    html+=`<button class="page-btn ${n===p?'active':''}" onclick="goSorteiosPage(${n})">${n}</button>`;
+    prev=n;
+  });
+  html+=`<button class="page-btn" onclick="goSorteiosPage(${p+1})" ${p===totalPages?'disabled':''}>›</button>`;
+  html+=`<span class="page-info">${currentPage}/${totalPages} · ${filtered.length} sorteios</span>`;
+  pg.innerHTML = html;
+}
+
+function goSorteiosPage(n) {
+  const perPage = parseInt(document.getElementById('perPage').value)||30;
+  const total   = Math.ceil(filtered.length/perPage);
+  if (n<1||n>total) return;
+  currentPage = n;
+  renderSorteiosPage();
+  document.getElementById('page-sorteios').scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ═══════════════════════════════════════
+   MODAL ATRASO
+═══════════════════════════════════════ */
+function calcDelay(draw) {
+  if (_delayCache.has(draw.id)) return _delayCache.get(draw.id);
+
+  const lastSeen = Array(100).fill(null);
+  const drawIdx  = _drawIndexMap.get(draw.id) ?? drawsSorted.findIndex(d=>d.id===draw.id);
+  const sorteadosSet = draw._numSet || new Set(draw.nums);
+
+  // Percorre apenas os concursos ANTERIORES
+  for (let i=0; i<drawIdx; i++) {
+    drawsSorted[i].nums.forEach(n => lastSeen[n]=i);
+  }
+
+  const result = Array(100).fill(0);
+  for (let n=0;n<100;n++) {
+    if (sorteadosSet.has(n)) {
+      // Sorteado: atraso antes de sair (concursos anteriores)
+      result[n] = lastSeen[n]===null ? drawIdx : drawIdx-lastSeen[n]-1;
+    } else {
+      // Não sorteado: atraso incluindo o atual (já conta +1)
+      result[n] = lastSeen[n]===null ? drawIdx+1 : drawIdx-lastSeen[n];
+    }
+  }
+
+  _delayCache.set(draw.id, result);
+  return result;
+}
+
+function delayColor(delay, maxDelay) {
+  const key = `${delay}:${maxDelay}`;
+  if (_delayColorCache.has(key)) return _delayColorCache.get(key);
+  if (maxDelay===0) { const v={bg:'#f0f0f0',text:'#888'}; _delayColorCache.set(key,v); return v; }
+  const t = Math.min(delay/maxDelay,1);
+  let r,g,b;
+  if (t<.33){const f=t/.33;r=Math.round(20+f*40);g=Math.round(20+f*30);b=Math.round(80+f*80);}
+  else if (t<.66){const f=(t-.33)/.33;r=Math.round(60+f*140);g=Math.round(50-f*10);b=Math.round(160-f*110);}
+  else{const f=(t-.66)/.34;r=Math.round(200+f*47);g=Math.round(40+f*104);b=Math.round(50-f*20);}
+  const bg=`rgb(${r},${g},${b})`;
+  const bright=r*.299+g*.587+b*.114;
+  const v={bg,text:bright>120?'#1a0800':'#fff5e6'};
+  _delayColorCache.set(key,v);
+  return v;
+}
+
+function openAtrasoModal(drawId) {
+  const draw = allDraws.find(d=>d.id===drawId);
+  if (!draw) return;
+  currentModalDraw = draw;
+  currentTab = 'grade';
+  rankSelected.clear();
+  document.getElementById('mTitle').textContent = String(draw.id).padStart(4,'0');
+  const prevCount = (_drawIndexMap.get(draw.id) ?? drawsSorted.findIndex(d=>d.id===draw.id));
+  document.getElementById('mSubtitle').textContent = prevCount===0
+    ? 'Primeiro sorteio do histórico — sem dados anteriores.'
+    : `Sorteados: atraso antes de sair · Não sorteados: atraso incluindo este concurso`;
+  document.querySelectorAll('.modal-atraso .modal-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+  renderAtrasoTab();
+  document.getElementById('modalAtraso').classList.add('open');
+}
+function closeAtrasoModal(e){if(e.target===document.getElementById('modalAtraso'))closeAtrasoModalDirect();}
+function closeAtrasoModalDirect(){document.getElementById('modalAtraso').classList.remove('open');}
+
+function switchTab(tab,el){
+  currentTab=tab;
+  document.querySelectorAll('.modal-atraso .modal-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderAtrasoTab();
+}
+
+function renderAtrasoTab(){
+  if (!currentModalDraw) return;
+  const body=document.getElementById('modalBody');
+  if (currentTab==='grade'){
+    const delay=calcDelay(currentModalDraw);
+    const maxDelay=Math.max(...delay);
+    body.classList.add('no-scroll');
+    body.innerHTML=renderGrade(currentModalDraw,delay,maxDelay);
+  } else if (currentTab==='ranking'){
+    const delay=calcDelay(currentModalDraw);
+    const maxDelay=Math.max(...delay);
+    body.classList.remove('no-scroll');
+    body.innerHTML=renderRanking(currentModalDraw,delay,maxDelay);
+  } else if (currentTab==='ranking-full'){
+    const delay=calcDelay(currentModalDraw);
+    const maxDelay=Math.max(...delay);
+    body.classList.remove('no-scroll');
+    body.innerHTML=renderRankingFull(currentModalDraw,delay,maxDelay);
+  } else {
+    body.classList.remove('no-scroll');
+    body.innerHTML=renderAnalise(currentModalDraw);
+  }
+}
+
+function renderGrade(draw,delay,maxDelay){
+  const ballsHtml=draw.nums.map(n=>`<div class="modal-ball sorteado">${String(n).padStart(2,'0')}</div>`).join('');
+  const steps=[0,.25,.5,.75,1];
+  const legendHtml=steps.map(t=>{
+    const c=delayColor(Math.round(t*maxDelay),maxDelay);
+    const label=t===0?'Recente':t===1?'Atrasado':'';
+    return `<div class="legend-swatch" style="background:${c.bg}"></div>${label?`<span>${label}</span>`:''}`;
+  }).join('');
+  let gridHtml='';
+  for (let n=0;n<100;n++){
+    const d=delay[n];const c=delayColor(d,maxDelay);const isSorteado=draw.nums.includes(n);
+    gridHtml+=`<div class="${isSorteado?'dg-cell foi-sorteado':'dg-cell'}" style="background:${c.bg};color:${c.text}" title="${String(n).padStart(2,'0')} — ${d}c${isSorteado?' — SORTEADO':''}">
+      <div class="dg-num">${String(n).padStart(2,'0')}</div><div class="dg-delay">${d}c</div></div>`;
+  }
+  return `
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+      <span style="font-size:.68rem;color:var(--muted);white-space:nowrap;flex-shrink:0;">Sorteados:</span>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;">${ballsHtml}</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:5px;margin-bottom:8px;flex-wrap:wrap;">
+      <span style="font-size:.65rem;color:var(--muted);flex-shrink:0;">Atraso:</span>${legendHtml}
+      <span style="font-size:.65rem;color:var(--green);margin-left:4px;white-space:nowrap;">■ borda verde = sorteado</span>
+    </div>
+    <div class="delay-grid">${gridHtml}</div>`;
+}
+
+function renderRanking(draw,delay,maxDelay){
+  const ranked=[...draw.nums].sort((a,b)=>delay[b]-delay[a]);
+  const maxD=delay[ranked[0]]||1;
+  const rowsHtml=ranked.map((n,i)=>{
+    const d=delay[n];const c=delayColor(d,maxDelay);
+    return `<div class="rank-row">
+      <div class="rank-pos">${String(i+1).padStart(2,'0')}</div>
+      <div class="rank-num" style="background:${c.bg};color:${c.text}">${String(n).padStart(2,'0')}</div>
+      <div class="rank-bar-wrap"><div class="rank-bar" style="width:${Math.round(d/maxD*100)}%;background:${c.bg}"></div></div>
+      <div class="rank-delay" style="color:${c.bg}">${d} concurso${d!==1?'s':''}</div>
+      <span class="rank-badge saiu">✓ Sorteado</span>
+    </div>`;
+  }).join('');
+  return `<p style="font-size:.78rem;color:var(--muted);margin-bottom:12px;">Os 20 números sorteados no concurso <b style="color:var(--orange)">${String(draw.id).padStart(4,'0')}</b>, ordenados pelo atraso antes de sair.</p>
+    <div class="ranking-list">${rowsHtml}</div>`;
+}
+
+function renderRankingFull(draw,delay,maxDelay){
+  const idx=_drawIndexMap.get(draw.id) ?? drawsSorted.findIndex(d=>d.id===draw.id);
+  const prev1=idx>=1 ? drawsSorted[idx-1] : null;
+  const prev2=idx>=2 ? drawsSorted[idx-2] : null;
+
+  // Par de colunas de um concurso: "Antes do sorteio" (atraso acumulado) e
+  // "Com o sorteio" (os 20 sorteados zeram o atraso, os demais mantêm o acumulado)
+  const parCols=(d,label)=>{
+    const dl=calcDelay(d);
+    const ns=d._numSet||new Set(d.nums);
+    const after=Array(100);
+    for(let n=0;n<100;n++) after[n]=ns.has(n)?0:dl[n];
+    const sub=`${label} · ${String(d.id).padStart(4,'0')}`;
+    return [
+      { arr:dl,    numSet:ns, titulo:'Antes do sorteio', sub, select:false },
+      { arr:after, numSet:ns, titulo:'Com o sorteio',    sub, select:true  },
+    ];
+  };
+
+  const cols=[...parCols(draw,'Atual')];
+  if(prev1) cols.push(...parCols(prev1,'Anterior −1'));
+  if(prev2) cols.push(...parCols(prev2,'Anterior −2'));
+
+  // Escala de cor compartilhada entre todas as colunas
+  let sharedMax=1;
+  cols.forEach(c=>c.arr.forEach(v=>{ if(v>sharedMax) sharedMax=v; }));
+
+  const colHtml=c=>{
+    const ranked=Array.from({length:100},(_,n)=>n).sort((a,b)=>c.arr[b]-c.arr[a]);
+    const rows=ranked.map((n,i)=>{
+      const d=c.arr[n];const col=delayColor(d,sharedMax);const saiu=c.numSet.has(n);const sel=rankSelected.has(n);
+      const cls=`rank-row rank-row-compact${saiu?' saiu-bg':''}${c.select?' selectable':''}${sel?' sel':''}`;
+      return `<div class="${cls}"${c.select?` onclick="toggleRankSel(${n})"`:''}>
+        <div class="rank-pos">${String(i+1).padStart(2,'0')}</div>
+        <div class="rank-num" style="background:${col.bg};color:${col.text}">${String(n).padStart(2,'0')}</div>
+        <div class="rank-delay" style="color:${col.bg}">${d}c</div>
+      </div>`;
+    }).join('');
+    return `<div class="rank-col">
+      <div class="rank-col-head"><b>${c.titulo}</b><span>${c.sub}</span></div>
+      <div class="ranking-list">${rows}</div></div>`;
+  };
+
+  const selInfo=rankSelected.size
+    ? `<button class="btn btn-ghost btn-sm" onclick="clearRankSel()">✕ Limpar seleção (${rankSelected.size})</button>`
+    : '';
+
+  return `<p style="font-size:.78rem;color:var(--muted);margin-bottom:6px;">Todos os 100 números (00–99) ordenados pelo atraso. Fundo <b style="color:var(--green)">verde</b> = sorteado naquele concurso. Clique num número nas tabelas “com o sorteio” para <b style="color:var(--orange)">marcá-lo em todas</b> e comparar a posição.</p>
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;font-size:.66rem;color:var(--muted);flex-wrap:wrap;">
+      <span style="display:flex;align-items:center;gap:5px;"><span class="rank-status saiu"></span>Sorteado</span>
+      <span style="display:flex;align-items:center;gap:5px;"><span class="rank-status nao-saiu"></span>Não saiu</span>
+      ${selInfo}
+    </div>
+    <div class="rank-dual">${cols.map(colHtml).join('')}</div>`;
+}
+
+function toggleRankSel(n){
+  if(rankSelected.has(n)) rankSelected.delete(n); else rankSelected.add(n);
+  renderAtrasoTab();
+}
+function clearRankSel(){ rankSelected.clear(); renderAtrasoTab(); }
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){
+  if(document.getElementById('modalConfirm').classList.contains('open')){ closeConfirmDirect(); return; }
+  closeAtrasoModalDirect();closeJogoModalDirect();closeAddSorteioModalDirect();
+}});
+
+/* ═══════════════════════════════════════
+   MODAL DE CONFIRMAÇÃO GENÉRICO
+═══════════════════════════════════════ */
+let _confirmCb = null;
+function askConfirm({title, msg, okLabel, danger, onOk}){
+  document.getElementById('confirmTitle').textContent = title || 'Confirmar';
+  document.getElementById('confirmMsg').innerHTML = msg || '';
+  const btn = document.getElementById('confirmOkBtn');
+  btn.textContent = okLabel || 'Confirmar';
+  btn.className = danger ? 'btn btn-danger' : 'btn';
+  _confirmCb = onOk;
+  document.getElementById('modalConfirm').classList.add('open');
+}
+function closeConfirm(e){ if(e.target===document.getElementById('modalConfirm')) closeConfirmDirect(); }
+function closeConfirmDirect(){ document.getElementById('modalConfirm').classList.remove('open'); _confirmCb = null; }
+function confirmProceed(){ const cb = _confirmCb; closeConfirmDirect(); if(cb) cb(); }
+
+/* ═══════════════════════════════════════
+   MEUS JOGOS
+═══════════════════════════════════════ */
+async function loadJogos(){
+  const data = await sbGet('lotomania_jogos', '?order=id.asc');
+  if (data && Array.isArray(data)) {
+    meusJogos = data.map(j => ({
+      id: j.id,
+      nome: j.nome,
+      nums: j.numeros,
+      criadoEm: j.criado_em,
+    }));
+  } else {
+    meusJogos = [];
+  }
+}
+
+function saveJogos(){ /* Supabase only — sem localStorage */ }
+
+async function sbSaveJogo(jogo){
+  return sbUpsert('lotomania_jogos', {
+    id: jogo.id,
+    nome: jogo.nome,
+    numeros: jogo.nums,
+    criado_em: jogo.criadoEm,
+  });
+}
+
+async function sbRemoveJogo(id){
+  return sbDelete('lotomania_jogos', id);
+}
+
+function renderJogos(){
+  document.getElementById('topbarSub').textContent = pagesMeta.jogos.sub();
+  const grid=document.getElementById('jogosGrid');
+  if (!meusJogos.length){
+    grid.innerHTML=`<div class="jogos-empty">
+      <div class="empty-icon">🎯</div>
+      <p>Nenhum jogo cadastrado ainda.<br>Clique em <b>+ Novo Jogo</b> para começar.</p>
+    </div>`;
+    return;
+  }
+  grid.innerHTML=meusJogos.map(j=>{
+    const balls=j.nums.map(n=>`<div class="jogo-ball">${String(n).padStart(2,'0')}</div>`).join('');
+    return `<div class="jogo-card">
+      <div class="jogo-card-top">
+        <div class="jogo-nome">${escHtml(j.nome||'Sem nome')}</div>
+        <div class="jogo-actions">
+          <button class="btn btn-ghost btn-sm" onclick="usarNosComparadores(${j.id})" title="Ver nos Sorteios">📋 Usar</button>
+          <button class="btn btn-ghost btn-sm" onclick="editarJogo(${j.id})">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="excluirJogo(${j.id})">🗑️</button>
+        </div>
+      </div>
+      <div class="jogo-balls">${balls}</div>
+      <div class="jogo-data">Criado em ${j.criadoEm||'—'} · ${j.nums.length} números</div>
+    </div>`;
+  }).join('');
+}
+
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function usarNosComparadores(id){
+  const jogo=meusJogos.find(j=>j.id===id);
+  if (!jogo) return;
+  goPage('sorteios');
+  const jogoBalls=new Set(jogo.nums);
+  const perPage=Math.max(10,parseInt(document.getElementById('perPage').value)||30);
+  const totalPages=Math.max(1,Math.ceil(filtered.length/perPage));
+  if (currentPage>totalPages) currentPage=totalPages;
+  const slice=filtered.slice((currentPage-1)*perPage,currentPage*perPage);
+  const c=document.getElementById('results');
+  const PREMIO_COR   = { 0:'#FFD700', 15:'#e67e22', 16:'#e91e8c', 17:'#00bcd4', 18:'#2980b9', 19:'#8e44ad', 20:'#FFD700' };
+  const PREMIO_CLASS = { 0:'jackpot', 15:'p15', 16:'p16', 17:'p17', 18:'p18', 19:'p19', 20:'jackpot' };
+  const PREMIO_MSG = {
+    0:  (n) => `Incrível! Você zerou no concurso ${n} e conquistou o prêmio máximo da Lotomania! 🏆`,
+    15: (n) => `Parabéns! Você acertou 15 números no último concurso e garantiu um prêmio! 🎉`,
+    16: (n) => `Muito bem! 16 acertos no concurso ${n} — você está no caminho certo! 💰`,
+    17: (n) => `Excelente! 17 números certeiros no último sorteio. Prêmio interessante! 🎯`,
+    18: (n) => `Que sorte! Você acertou 18 números no concurso ${n}. Resultado impressionante! 🌟`,
+    19: (n) => `Uau! 19 acertos no último concurso — você chegou pertinho do máximo! 🔥`,
+    20: (n) => `PERFEITO! Você acertou todos os 20 números no concurso ${n}! Prêmio máximo absoluto! 🏆⭐`,
+  };
+  const PREMIO_BG = {
+    0:'#fffbe6', 15:'#fff4ec', 16:'#fff0f7', 17:'#f0fdff', 18:'#f0f7ff', 19:'#f9f0ff', 20:'#fffbe6'
+  };
+  const PREMIO_BORDER = {
+    0:'#FFD700', 15:'#e67e22', 16:'#e91e8c', 17:'#00bcd4', 18:'#2980b9', 19:'#8e44ad', 20:'#FFD700'
+  };
+
+  // Sorteio mais recente
+  const maisRecente = drawsSorted[drawsSorted.length - 1];
+  const matchesRecente = maisRecente ? maisRecente.nums.filter(n=>jogoBalls.has(n)).length : -1;
+  const banner = document.getElementById('bannerParabens');
+  const legenda = document.getElementById('legendaPremiacao');
+  legenda.style.display = 'flex';
+  if (maisRecente && PREMIO_MSG[matchesRecente]) {
+    banner.textContent = PREMIO_MSG[matchesRecente](String(maisRecente.id).padStart(4,'0'));
+    banner.style.display = 'block';
+    banner.style.background = PREMIO_BG[matchesRecente];
+    banner.style.border = `1.5px solid ${PREMIO_BORDER[matchesRecente]}`;
+    banner.style.color = matchesRecente===0||matchesRecente===20 ? '#7a6000' : PREMIO_BORDER[matchesRecente];
+    if (matchesRecente===0||matchesRecente===20) {
+      setTimeout(()=>celebrarJackpot(), 300);
+    }
+  } else {
+    banner.style.display = 'none';
+  }
+
+  c.innerHTML=slice.length?slice.map(d=>{
+    const matches=d.nums.filter(n=>jogoBalls.has(n)).length;
+    const isJackpot = matches===0 || matches===20;
+    const isPremio  = PREMIO_CLASS[matches] !== undefined;
+    const cardClass = isPremio ? `draw-card ${PREMIO_CLASS[matches]}` : 'draw-card';
+    const balls=d.nums.map(n=>{
+      const cls=jogoBalls.has(n)?'ball match-green':'ball';
+      return `<div class="${cls}">${String(n).padStart(2,'0')}</div>`;
+    }).join('');
+    const matchColor = PREMIO_COR[matches] || 'var(--muted)';
+    const starHtml = isJackpot ? `<span class="card-star">⭐</span>` : '';
+    return `<div class="${cardClass}" onclick="openAtrasoModal(${d.id})">
+      <div class="draw-number">
+        <span>concurso</span>${String(d.id).padStart(4,'0')}
+        <span style="color:${matchColor};font-size:.6rem;font-weight:700;">${matches} acerto${matches!==1?'s':''}</span>
+      </div>
+      <div class="balls">${balls}</div>
+      ${starHtml}
+      <div style="color:var(--muted2);font-size:.9rem;padding-left:2px">›</div>
+    </div>`;
+  }).join(''):'<div class="empty-msg">Nenhum sorteio.</div>';
+  document.getElementById('legendaPremiacao').style.display = 'flex';
+  showToast(`✓ Jogo "${jogo.nome}" aplicado nos sorteios`);
+}
+
+function editarJogo(id){
+  const jogo=meusJogos.find(j=>j.id===id);
+  if (!jogo) return;
+  editingJogoId=id;
+  document.getElementById('jogoModalTitle').textContent='Editar Jogo';
+  document.getElementById('jogoNome').value=jogo.nome||'';
+  pickSelected=new Set(jogo.nums);
+  renderPickGrid();
+  document.getElementById('modalJogo').classList.add('open');
+}
+
+async function excluirJogo(id){
+  if (!confirm('Excluir este jogo?')) return;
+  meusJogos=meusJogos.filter(j=>j.id!==id);
+  saveJogos();
+  const ok = await sbRemoveJogo(id);
+  renderJogos();
+  showToast(ok ? 'Jogo excluído do Supabase.' : 'Jogo excluído localmente.');
+}
+
+/* ── Modal Jogo ── */
+function openJogoModal(){
+  editingJogoId=null;
+  pickSelected=new Set();
+  document.getElementById('jogoModalTitle').textContent='Novo Jogo';
+  document.getElementById('jogoNome').value='';
+  renderPickGrid();
+  document.getElementById('modalJogo').classList.add('open');
+}
+function closeJogoModal(e){if(e.target===document.getElementById('modalJogo'))closeJogoModalDirect();}
+function closeJogoModalDirect(){document.getElementById('modalJogo').classList.remove('open');}
+
+function renderPickGrid(){
+  const grid=document.getElementById('pickGrid');
+  let html='';
+  for (let n=0;n<100;n++){
+    const ns=String(n).padStart(2,'0');
+    const sel=pickSelected.has(n);
+    const disabled=!sel&&pickSelected.size>=50;
+    html+=`<div class="pick-cell${sel?' selected':''}${disabled?' disabled':''}" onclick="togglePick(${n})" data-n="${n}">${ns}</div>`;
+  }
+  grid.innerHTML=html;
+  document.getElementById('pickCount').textContent=pickSelected.size;
+}
+
+function togglePick(n){
+  if (pickSelected.has(n)){
+    pickSelected.delete(n);
+  } else {
+    if (pickSelected.size>=50){showToast('Máximo de 50 números!');return;}
+    pickSelected.add(n);
+  }
+  renderPickGrid();
+}
+
+async function salvarJogo(modo = 'normal'){
+  if (pickSelected.size<1||pickSelected.size>50){showToast('Selecione entre 1 e 50 números.');return;}
+  const nome=document.getElementById('jogoNome').value.trim()||'Sem nome';
+  const nums=[...pickSelected].sort((a,b)=>a-b);
+  const hoje=new Date().toLocaleDateString('pt-BR');
+  const jogosParaSalvar=[];
+
+  if (editingJogoId!==null){
+    const idx=meusJogos.findIndex(j=>j.id===editingJogoId);
+    if (idx>-1){meusJogos[idx].nome=nome;meusJogos[idx].nums=nums;}
+    jogosParaSalvar.push(meusJogos[idx]);
+    if (modo==='espelho'){
+      const j={id:Date.now(),nome:`${nome} (Espelho)`,nums:Array.from({length:100},(_,i)=>i).filter(n=>!pickSelected.has(n)),criadoEm:hoje};
+      meusJogos.push(j); jogosParaSalvar.push(j);
+    }
+  } else {
+    const j={id:Date.now(),nome,nums,criadoEm:hoje};
+    meusJogos.push(j); jogosParaSalvar.push(j);
+    if (modo==='espelho'){
+      const je={id:Date.now()+1,nome:`${nome} (Espelho)`,nums:Array.from({length:100},(_,i)=>i).filter(n=>!pickSelected.has(n)),criadoEm:hoje};
+      meusJogos.push(je); jogosParaSalvar.push(je);
+    }
+  }
+
+  saveJogos(); // cache local imediato
+  closeJogoModalDirect();
+  renderJogos();
+  document.getElementById('topbarSub').textContent=pagesMeta.jogos.sub();
+
+  // Salva no Supabase em background
+  const resultados = await Promise.all(jogosParaSalvar.map(j=>sbSaveJogo(j)));
+  const tudo = resultados.every(Boolean);
+  const acao = editingJogoId!==null ? 'atualizado' : 'salvo';
+  const extra = modo==='espelho' ? ' + espelho' : '';
+  showToast(tudo ? `✓ Jogo ${acao}${extra} no Supabase!` : `✓ Jogo ${acao}${extra} (local)`);
+}
+
+/* ═══════════════════════════════════════
+   ADICIONAR SORTEIO MANUAL
+═══════════════════════════════════════ */
+let sorteioPickSelected = new Set();
+let editingSorteioId = null;   // null = adicionando; id = editando
+
+function openAddSorteioModal(draw){
+  const inputId = document.getElementById('sorteioId');
+  if(draw){
+    editingSorteioId = draw.id;
+    document.getElementById('addSorteioTitle').textContent = 'Editar Sorteio';
+    inputId.value = draw.id;
+    inputId.readOnly = true;
+    sorteioPickSelected = new Set(draw.nums);
+    document.getElementById('salvarSorteioBtn').textContent = 'Salvar Alterações';
+  } else {
+    editingSorteioId = null;
+    document.getElementById('addSorteioTitle').textContent = 'Adicionar Sorteio';
+    inputId.value = '';
+    inputId.readOnly = false;
+    sorteioPickSelected = new Set();
+    document.getElementById('salvarSorteioBtn').textContent = 'Salvar Sorteio';
+  }
+  renderSorteioPickGrid();
+  document.getElementById('modalAddSorteio').classList.add('open');
+}
+
+function editCurrentSorteio(){
+  if(!currentModalDraw) return;
+  closeAtrasoModalDirect();
+  openAddSorteioModal(currentModalDraw);
+}
+
+function deleteCurrentSorteio(){
+  if(!currentModalDraw) return;
+  const d = currentModalDraw;
+  const label = String(d.id).padStart(4,'0');
+  askConfirm({
+    title: 'Excluir sorteio',
+    msg: `Tem certeza que deseja <b>excluir</b> o concurso <b>${label}</b>?<br><span style="color:var(--muted);font-size:.82rem;">Esta ação não pode ser desfeita.</span>`,
+    okLabel: 'Excluir',
+    danger: true,
+    onOk: async () => {
+      const drawsMerge = allDraws.filter(x => x.id !== d.id).sort((a,b) => a.id - b.id);
+      const ok = await persistDraws(drawsMerge, `✓ Concurso ${label} excluído.`);
+      if(ok) closeAtrasoModalDirect();
+    },
+  });
+}
+
+/* Salva a lista completa no Supabase e atualiza o estado local */
+async function persistDraws(drawsMerge, successMsg){
+  const textoFinal = drawsMerge
+    .map(d => `${d.id} - ${d.nums.map(n => String(n).padStart(2,'0')).join(',')}`)
+    .join('\n');
+  showToast('🔄 Salvando no Supabase...');
+  const ok = await sbUpsert('lotomania_resultados', {
+    id: 1,
+    conteudo: textoFinal,
+    atualizado_em: new Date().toISOString(),
+  });
+  if(!ok){ showToast('⚠️ Erro ao salvar no Supabase.'); return false; }
+  allDraws = drawsMerge.map(d => { d._numSet = new Set(d.nums); return d; });
+  drawsSorted = [...allDraws].sort((a,b) => a.id - b.id);
+  invalidateCaches();
+  drawsSorted.forEach((d,i) => _drawIndexMap.set(d.id, i));
+  computeStats();
+  updateStorageIndicator(true, new Date().toLocaleString('pt-BR'));
+  applyFilters();
+  if(successMsg) showToast(successMsg);
+  return true;
+}
+function closeAddSorteioModal(e){ if(e.target===document.getElementById('modalAddSorteio')) closeAddSorteioModalDirect(); }
+function closeAddSorteioModalDirect(){ document.getElementById('modalAddSorteio').classList.remove('open'); }
+
+function renderSorteioPickGrid(){
+  const grid = document.getElementById('sorteioPickGrid');
+  let html = '';
+  for(let n=0;n<100;n++){
+    const ns = String(n).padStart(2,'0');
+    const sel = sorteioPickSelected.has(n);
+    const disabled = !sel && sorteioPickSelected.size >= 20;
+    html += `<div class="pick-cell${sel?' selected':''}${disabled?' disabled':''}" onclick="toggleSorteioPick(${n})">${ns}</div>`;
+  }
+  grid.innerHTML = html;
+  document.getElementById('sorteioPickCount').textContent = sorteioPickSelected.size;
+}
+
+function toggleSorteioPick(n){
+  if(sorteioPickSelected.has(n)){
+    sorteioPickSelected.delete(n);
+  } else {
+    if(sorteioPickSelected.size >= 20){ showToast('Máximo de 20 números!'); return; }
+    sorteioPickSelected.add(n);
+  }
+  renderSorteioPickGrid();
+}
+
+function salvarSorteioManual(){
+  const idVal = parseInt(document.getElementById('sorteioId').value);
+  if(!idVal || idVal < 1){ showToast('⚠️ Informe o número do concurso.'); return; }
+  if(sorteioPickSelected.size !== 20){ showToast('⚠️ Selecione exatamente 20 números.'); return; }
+
+  const label = String(idVal).padStart(4,'0');
+  const editando = editingSorteioId !== null;
+
+  if(!editando){
+    const jaExiste = allDraws.find(d => d.id === idVal);
+    if(jaExiste){ showToast(`⚠️ Concurso ${label} já existe.`); return; }
+  }
+
+  const nums = [...sorteioPickSelected].sort((a,b) => a-b);
+
+  askConfirm({
+    title: editando ? 'Salvar alterações' : 'Adicionar sorteio',
+    msg: editando
+      ? `Salvar as alterações do concurso <b>${label}</b>?`
+      : `Adicionar o concurso <b>${label}</b> com os 20 números selecionados?`,
+    okLabel: 'Salvar',
+    onOk: () => doSaveSorteio(idVal, nums, editando),
+  });
+}
+
+async function doSaveSorteio(idVal, nums, editando){
+  const drawsMerge = editando
+    ? allDraws.map(d => d.id === editingSorteioId ? { id: idVal, nums } : d).sort((a,b) => a.id - b.id)
+    : [...allDraws, { id: idVal, nums }].sort((a,b) => a.id - b.id);
+
+  const label = String(idVal).padStart(4,'0');
+  const ok = await persistDraws(drawsMerge, editando ? `✓ Concurso ${label} atualizado!` : `✓ Concurso ${label} adicionado!`);
+  if(!ok) return;
+  editingSorteioId = null;
+  closeAddSorteioModalDirect();
+}
+
+/* ═══════════════════════════════════════
+   TOAST
+═══════════════════════════════════════ */
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  requestAnimationFrame(()=>{t.style.opacity='1';t.style.transform='translateX(-50%) translateY(0)';});
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(20px)';},3000);
+}
+
+/* ═══════════════════════════════════════
+   INIT
+═══════════════════════════════════════ */
+/* ═══════════════════════════════════════
+   SIDEBAR MOBILE
+═══════════════════════════════════════ */
+function toggleFullscreen(){
+  const btn = document.getElementById('btnFullscreen');
+  if (!document.fullscreenElement){
+    document.documentElement.requestFullscreen().catch(()=>{});
+    btn.textContent = '⛶';
+    btn.title = 'Sair da tela cheia';
+    btn.style.color = 'var(--orange)';
+    btn.style.borderColor = 'var(--orange)';
+  } else {
+    document.exitFullscreen().catch(()=>{});
+    btn.textContent = '⛶';
+    btn.title = 'Tela cheia';
+    btn.style.color = 'var(--muted)';
+    btn.style.borderColor = 'var(--border)';
+  }
+}
+document.addEventListener('fullscreenchange',()=>{
+  const btn = document.getElementById('btnFullscreen');
+  if (!btn) return;
+  if (document.fullscreenElement){
+    btn.textContent = '✕';
+    btn.title = 'Sair da tela cheia';
+    btn.style.color = 'var(--orange)';
+    btn.style.borderColor = 'var(--orange)';
+  } else {
+    btn.textContent = '⛶';
+    btn.title = 'Tela cheia';
+    btn.style.color = 'var(--muted)';
+    btn.style.borderColor = 'var(--border)';
+  }
+});
+
+function toggleSidebar(){
+  const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('sidebarBackdrop');
+  sb.classList.toggle('open');
+  bd.classList.toggle('visible');
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarBackdrop').classList.remove('visible');
+}
+
+// Mostra/oculta hamburguer conforme tamanho de tela
+function checkMobile(){
+  const isMobile = window.innerWidth <= 768;
+  const toggle = document.getElementById('menuToggle');
+  if (toggle) toggle.style.display = isMobile ? 'flex' : 'none';
+  if (!isMobile) closeSidebar();
+}
+window.addEventListener('resize', checkMobile);
+
+// Fecha sidebar ao navegar no mobile
+const _goPageOrig = goPage;
+
+window.addEventListener('DOMContentLoaded', async ()=>{
+  checkMobile();
+
+  // Carrega jogos do Supabase
+  await loadJogos();
+
+  // Carrega resultados do Supabase
+  showToast('🔄 Carregando dados do Supabase...');
+  const sbData = await sbGet('lotomania_resultados', '?id=eq.1&select=conteudo,atualizado_em');
+  if (sbData && sbData.length && sbData[0].conteudo) {
+    const atAtual = new Date(sbData[0].atualizado_em).toLocaleString('pt-BR');
+    updateStorageIndicator(true, atAtual);
+    await parseData(sbData[0].conteudo);
+    showToast(`✓ Dados carregados do Supabase`);
+  } else {
+    updateStorageIndicator(false);
+    showToast('⚠️ Nenhum dado encontrado no Supabase. Carregue o arquivo .txt.');
+  }
+});
+
+/* ═══════════════════════════════════════
+   ANÁLISE DO SORTEIO
+═══════════════════════════════════════ */
+const PRIMOS = new Set([2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89,97]);
+const FIBONACCI = new Set([0,1,2,3,5,8,13,21,34,55,89]);
+
+function renderAnalise(draw){
+  const nums = [...draw.nums].sort((a,b)=>a-b);
+
+  const grupos = [
+    {
+      titulo: 'Primos',
+      icone: '🔢',
+      corA: '#8e44ad', labelA: 'Primos',
+      corB: '#ddd',    labelB: 'Não primos',
+      textoA: '#fff',  textoB: '#888',
+      simA: n => PRIMOS.has(n),
+    },
+    {
+      titulo: 'Fibonacci',
+      icone: '🌀',
+      corA: '#2980b9', labelA: 'Fibonacci',
+      corB: '#ddd',    labelB: 'Não Fibonacci',
+      textoA: '#fff',  textoB: '#888',
+      simA: n => FIBONACCI.has(n),
+    },
+    {
+      titulo: 'Múltiplos de 3',
+      icone: '✖️',
+      corA: '#00bcd4', labelA: 'Múltiplos de 3',
+      corB: '#ddd',    labelB: 'Não múltiplos de 3',
+      textoA: '#fff',  textoB: '#888',
+      simA: n => n!==0 && n%3===0,
+    },
+    {
+      titulo: 'Pares e Ímpares',
+      icone: '⚖️',
+      corA: '#e67e22', labelA: 'Ímpares',
+      corB: '#27ae60', labelB: 'Pares',
+      textoA: '#fff',  textoB: '#fff',
+      simA: n => n%2!==0,
+      filtro: n => !PRIMOS.has(n) && !FIBONACCI.has(n) && !(n!==0 && n%3===0),
+    },
+  ];
+
+  const blocos = grupos.map(g => {
+    const base = g.filtro ? nums.filter(g.filtro) : nums;
+    const grupoA = base.filter(g.simA);
+    const grupoB = base.filter(n => !g.simA(n));
+    const total = base.length;
+    const pctA = total ? Math.round(grupoA.length/total*100) : 0;
+    const pctB = total ? 100-pctA : 0;
+    const notaFiltro = g.filtro
+      ? `<span style="font-size:.68rem;color:var(--muted2);display:block;margin-bottom:10px;">* Números já classificados como primos, Fibonacci ou múltiplos de 3 foram excluídos desta análise.</span>`
+      : '';
+
+    const ballsA = grupoA.map(n=>`
+      <div style="width:30px;height:30px;border-radius:50%;background:${g.corA};color:${g.textoA};
+        display:flex;align-items:center;justify-content:center;
+        font-family:'JetBrains Mono',monospace;font-size:.65rem;font-weight:700;flex-shrink:0;">
+        ${String(n).padStart(2,'0')}
+      </div>`).join('');
+
+    const ballsB = grupoB.map(n=>`
+      <div style="width:30px;height:30px;border-radius:50%;background:${g.corB};color:${g.textoB};
+        border:1px solid #ccc;
+        display:flex;align-items:center;justify-content:center;
+        font-family:'JetBrains Mono',monospace;font-size:.65rem;font-weight:700;flex-shrink:0;">
+        ${String(n).padStart(2,'0')}
+      </div>`).join('');
+
+    return `
+      <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+          <span style="font-size:1.1rem;">${g.icone}</span>
+          <span style="font-weight:700;font-size:.9rem;color:var(--text);">${g.titulo}</span>
+          ${total < 20 ? `<span style="font-size:.68rem;color:var(--muted2);margin-left:auto;">${total} de 20 números</span>` : ''}
+        </div>
+        ${notaFiltro}
+        ${total === 0 ? `<span style="font-size:.8rem;color:var(--muted2);">Nenhum número disponível para esta análise.</span>` : `
+        <!-- barra proporcional -->
+        <div style="display:flex;border-radius:99px;overflow:hidden;height:10px;margin-bottom:14px;gap:2px;">
+          <div style="width:${pctA}%;background:${g.corA};border-radius:99px 0 0 99px;transition:width .4s;min-width:${grupoA.length?'4px':'0'};"></div>
+          <div style="width:${pctB}%;background:${g.corB};border:1px solid #ccc;border-radius:0 99px 99px 0;transition:width .4s;min-width:${grupoB.length?'4px':'0'};"></div>
+        </div>
+        <!-- grupo A -->
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+            <span style="width:10px;height:10px;border-radius:50%;background:${g.corA};display:inline-block;flex-shrink:0;"></span>
+            <span style="font-size:.75rem;font-weight:700;color:${g.corA};">${g.labelA}</span>
+            <span style="font-size:.72rem;color:var(--muted);margin-left:auto;">${grupoA.length} número${grupoA.length!==1?'s':''} · ${pctA}%</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${grupoA.length ? ballsA : `<span style="font-size:.75rem;color:var(--muted2);">Nenhum</span>`}
+          </div>
+        </div>
+        <!-- grupo B -->
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+            <span style="width:10px;height:10px;border-radius:50%;background:${g.corB};border:1px solid #ccc;display:inline-block;flex-shrink:0;"></span>
+            <span style="font-size:.75rem;font-weight:700;color:var(--muted);">${g.labelB}</span>
+            <span style="font-size:.72rem;color:var(--muted);margin-left:auto;">${grupoB.length} número${grupoB.length!==1?'s':''} · ${pctB}%</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${grupoB.length ? ballsB : `<span style="font-size:.75rem;color:var(--muted2);">Nenhum</span>`}
+          </div>
+        </div>`}
+      </div>`;
+  }).join('');
+
+  return `
+    <p style="font-size:.76rem;color:var(--muted);margin-bottom:14px;">
+      Classificação dos 20 números do concurso <b style="color:var(--orange)">${String(draw.id).padStart(4,'0')}</b>.
+    </p>
+    ${blocos}`;
+}
+
+/* ═══════════════════════════════════════
+   ANÁLISE GERAL (00–99)
+═══════════════════════════════════════ */
+function renderAnaliseGeral(){
+  const todos = Array.from({length:100},(_,i)=>i);
+
+  // Fatia dos concursos a analisar
+  const qtdInput = parseInt(document.getElementById('analiseQtd')?.value);
+  const base = (!qtdInput || qtdInput <= 0)
+    ? drawsSorted
+    : drawsSorted.slice(-qtdInput);
+  const qtdReal = base.length;
+
+  // Atualiza info
+  const info = document.getElementById('analiseQtdInfo');
+  if (info) {
+    info.textContent = qtdReal
+      ? `(${qtdReal} de ${drawsSorted.length} concursos)`
+      : drawsSorted.length ? `(${drawsSorted.length} concursos)` : '';
+  }
+
+  const grupos = [
+    {
+      titulo:'Primos', icone:'🔢',
+      corA:'#8e44ad', labelA:'Primos',
+      corB:'#ddd',    labelB:'Não primos',
+      textoA:'#fff',  textoB:'#888',
+      simA: n => PRIMOS.has(n),
+    },
+    {
+      titulo:'Fibonacci', icone:'🌀',
+      corA:'#2980b9', labelA:'Fibonacci',
+      corB:'#ddd',    labelB:'Não Fibonacci',
+      textoA:'#fff',  textoB:'#888',
+      simA: n => FIBONACCI.has(n),
+    },
+    {
+      titulo:'Múltiplos de 3', icone:'✖️',
+      corA:'#00bcd4', labelA:'Múltiplos de 3',
+      corB:'#ddd',    labelB:'Não múltiplos de 3',
+      textoA:'#fff',  textoB:'#888',
+      simA: n => n!==0 && n%3===0,
+    },
+    {
+      titulo:'Pares e Ímpares', icone:'⚖️',
+      corA:'#e67e22', labelA:'Ímpares',
+      corB:'#27ae60', labelB:'Pares',
+      textoA:'#fff',  textoB:'#fff',
+      simA: n => n%2!==0,
+      filtro: n => !PRIMOS.has(n) && !FIBONACCI.has(n) && !(n!==0 && n%3===0),
+    },
+  ];
+
+  const blocos = grupos.map(g => {
+    const base   = g.filtro ? todos.filter(g.filtro) : todos;
+    const grupoA = base.filter(g.simA);
+    const grupoB = base.filter(n=>!g.simA(n));
+    const total  = base.length;
+    const pctA   = total ? Math.round(grupoA.length/total*100) : 0;
+    const pctB   = total ? 100-pctA : 0;
+
+    const mkBalls = (arr, cor, txt) => arr.map(n=>`
+      <div style="width:34px;height:34px;border-radius:50%;background:${cor};color:${txt};
+        border:1px solid rgba(0,0,0,.08);
+        display:flex;align-items:center;justify-content:center;
+        font-family:'JetBrains Mono',monospace;font-size:.68rem;font-weight:700;flex-shrink:0;">
+        ${String(n).padStart(2,'0')}
+      </div>`).join('');
+
+    const ballsA = mkBalls(grupoA, g.corA, g.textoA);
+    const ballsB = mkBalls(grupoB, g.corB, g.textoB);
+
+    const notaFiltro = g.filtro
+      ? `<div style="font-size:.68rem;color:var(--muted2);margin-bottom:10px;">* Excluídos os números já classificados como primos, Fibonacci ou múltiplos de 3.</div>`
+      : '';
+
+    return `
+      <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          <span style="font-size:1.1rem;">${g.icone}</span>
+          <span style="font-weight:700;font-size:.95rem;color:var(--text);">${g.titulo}</span>
+          <span style="font-size:.72rem;color:var(--muted2);margin-left:auto;">${total} números analisados</span>
+        </div>
+        ${notaFiltro}
+
+        <!-- barra proporcional -->
+        <div style="display:flex;border-radius:99px;overflow:hidden;height:12px;margin-bottom:16px;gap:2px;">
+          <div style="width:${pctA}%;background:${g.corA};border-radius:99px 0 0 99px;min-width:${grupoA.length?'6px':'0'};"></div>
+          <div style="width:${pctB}%;background:${g.corB};border:1px solid #ccc;border-radius:0 99px 99px 0;min-width:${grupoB.length?'6px':'0'};"></div>
+        </div>
+
+        <!-- grupo A -->
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+            <span style="width:11px;height:11px;border-radius:50%;background:${g.corA};display:inline-block;flex-shrink:0;"></span>
+            <span style="font-size:.78rem;font-weight:700;color:${g.corA};">${g.labelA}</span>
+            <span style="font-size:.72rem;color:var(--muted);margin-left:auto;">${grupoA.length} números · ${pctA}%</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${grupoA.length ? ballsA : `<span style="font-size:.75rem;color:var(--muted2);">Nenhum</span>`}
+          </div>
+        </div>
+
+        <!-- grupo B -->
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+            <span style="width:11px;height:11px;border-radius:50%;background:${g.corB};border:1px solid #ccc;display:inline-block;flex-shrink:0;"></span>
+            <span style="font-size:.78rem;font-weight:700;color:var(--muted);">${g.labelB}</span>
+            <span style="font-size:.72rem;color:var(--muted);margin-left:auto;">${grupoB.length} números · ${pctB}%</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${grupoB.length ? ballsB : `<span style="font-size:.75rem;color:var(--muted2);">Nenhum</span>`}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('analiseGeralContent').innerHTML = `
+    <p style="font-size:.8rem;color:var(--muted);margin-bottom:18px;">
+      Classificação de todos os <b style="color:var(--orange)">100 números</b> da Lotomania (00 a 99) nos grupos abaixo.
+    </p>
+    ${blocos}
+    ${renderConsecutivos(base)}`;
+}
+
+function renderConsecutivos(base){
+  if (!base || !base.length) return `
+    <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+        <span style="font-size:1.1rem;">🔁</span>
+        <span style="font-weight:700;font-size:.95rem;color:var(--text);">Números Consecutivos</span>
+      </div>
+      <p style="font-size:.8rem;color:var(--muted);">Carregue o arquivo de resultados para ver esta análise.</p>
+    </div>`;
+
+  // Para cada número, conta quantas vezes saiu em dois sorteios seguidos
+  const totalAparicoes = Array(100).fill(0);
+  const consecutivos   = Array(100).fill(0);
+
+  for (let i = 0; i < base.length; i++) {
+    base[i].nums.forEach(n => {
+      totalAparicoes[n]++;
+      if (i > 0 && base[i-1].nums.includes(n)) {
+        consecutivos[n]++;
+      }
+    });
+  }
+
+  // Monta ranking: só números que repetiram ao menos 1x
+  const ranking = Array.from({length:100},(_,n)=>({
+    n,
+    total: totalAparicoes[n],
+    consec: consecutivos[n],
+    pct: totalAparicoes[n] > 0 ? Math.round(consecutivos[n]/totalAparicoes[n]*100) : 0,
+  }))
+  .filter(r => r.consec > 0)
+  .sort((a,b) => b.pct - a.pct || b.consec - a.consec);
+
+  const maxConsec = ranking[0]?.consec || 1;
+
+  const COR_FAIXAS = [
+    { min:60, cor:'#e74c3c', txt:'#fff', label:'Muito frequente' },
+    { min:40, cor:'#e67e22', txt:'#fff', label:'Frequente' },
+    { min:20, cor:'#f1c40f', txt:'#1a1a1a', label:'Moderado' },
+    { min:0,  cor:'#bdc3c7', txt:'#555',    label:'Baixo' },
+  ];
+
+  function corPorPct(pct){
+    return COR_FAIXAS.find(f => pct >= f.min) || COR_FAIXAS[COR_FAIXAS.length-1];
+  }
+
+  const legendaFaixas = COR_FAIXAS.map(f=>`
+    <span style="display:flex;align-items:center;gap:4px;">
+      <span style="width:11px;height:11px;border-radius:50%;background:${f.cor};display:inline-block;flex-shrink:0;border:1px solid rgba(0,0,0,.08);"></span>
+      <span style="font-size:.7rem;color:var(--muted);">${f.label} (≥${f.min}%)</span>
+    </span>`).join('');
+
+  const rows = ranking.map((r,i) => {
+    const cf = corPorPct(r.pct);
+    const barW = Math.round(r.consec/maxConsec*100);
+    return `
+      <div style="display:flex;align-items:center;gap:10px;padding:7px 12px;background:${i%2===0?'#fafafa':'#fff'};border-radius:8px;border:1px solid var(--border);margin-bottom:5px;">
+        <span style="font-size:.68rem;color:var(--muted2);min-width:20px;font-family:'JetBrains Mono',monospace;">${String(i+1).padStart(2,'0')}</span>
+        <div style="width:32px;height:32px;border-radius:50%;background:${cf.cor};color:${cf.txt};
+          display:flex;align-items:center;justify-content:center;
+          font-family:'JetBrains Mono',monospace;font-size:.68rem;font-weight:700;flex-shrink:0;">
+          ${String(r.n).padStart(2,'0')}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="background:var(--border);border-radius:99px;height:7px;overflow:hidden;">
+            <div style="width:${barW}%;height:100%;background:${cf.cor};border-radius:99px;transition:width .3s;"></div>
+          </div>
+        </div>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:.72rem;color:${cf.cor};font-weight:700;min-width:40px;text-align:right;">${r.pct}%</span>
+        <span style="font-size:.68rem;color:var(--muted);white-space:nowrap;min-width:90px;text-align:right;">${r.consec}× de ${r.total} saídas</span>
+      </div>`;
+  }).join('');
+
+  const semRepeat = Array.from({length:100},(_,n)=>n).filter(n=>consecutivos[n]===0);
+  const semHtml = semRepeat.map(n=>`
+    <div style="width:32px;height:32px;border-radius:50%;background:#f0f0f0;color:#aaa;border:1px solid #ddd;
+      display:flex;align-items:center;justify-content:center;
+      font-family:'JetBrains Mono',monospace;font-size:.65rem;font-weight:700;flex-shrink:0;">
+      ${String(n).padStart(2,'0')}
+    </div>`).join('');
+
+  return `
+    <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <span style="font-size:1.1rem;">🔁</span>
+        <span style="font-weight:700;font-size:.95rem;color:var(--text);">Números Consecutivos</span>
+        <span style="font-size:.72rem;color:var(--muted2);margin-left:auto;">${base.length} concursos analisados</span>
+      </div>
+      <p style="font-size:.74rem;color:var(--muted);margin-bottom:12px;">
+        Percentual de vezes que o número saiu novamente no sorteio imediatamente seguinte. Ordenado do mais ao menos recorrente.
+      </p>
+
+      <!-- legenda faixas -->
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        ${legendaFaixas}
+      </div>
+
+      <!-- ranking -->
+      ${rows}
+
+      <!-- nunca repetiram -->
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+        <div style="font-size:.75rem;font-weight:700;color:var(--muted);margin-bottom:8px;">
+          Nunca saíram em concursos consecutivos (${semRepeat.length} números):
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;">${semHtml}</div>
+      </div>
+    </div>`;
+}
+
+/* ═══════════════════════════════════════
+   CELEBRAÇÃO JACKPOT
+═══════════════════════════════════════ */
+function celebrarJackpot(){
+  // 1) Flash dourado na tela
+  document.body.style.animation = 'jackpotFlash 2.4s ease-in-out';
+  setTimeout(()=>{ document.body.style.animation=''; }, 2500);
+
+  // 2) Canvas de confetes + foguete
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;z-index:9998;pointer-events:none;';
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+
+  const CORES = ['#FFD700','#F7941D','#ff6b6b','#a29bfe','#55efc4','#fd79a8','#00cec9','#fdcb6e','#fff','#e17055'];
+  const TOTAL_DURATION = 4500;
+  const start = performance.now();
+
+  // — Confetes —
+  const confetes = Array.from({length:160}, ()=>({
+    x: Math.random() * canvas.width,
+    y: -20 - Math.random()*canvas.height*0.5,
+    w: 7 + Math.random()*9,
+    h: 4 + Math.random()*6,
+    cor: CORES[Math.floor(Math.random()*CORES.length)],
+    rot: Math.random()*Math.PI*2,
+    vx: (Math.random()-0.5)*3,
+    vy: 2.5 + Math.random()*4,
+    vr: (Math.random()-0.5)*0.18,
+    forma: Math.floor(Math.random()*3), // 0=rect,1=circle,2=triangle
+    alpha:1,
+  }));
+
+  // — Foguete —
+  const rocket = {
+    x: canvas.width/2,
+    y: canvas.height + 30,
+    vy: -18,
+    ay: 0.55,
+    alpha: 1,
+    exploded: false,
+    explodeY: canvas.height * 0.28,
+    particles: [],
+  };
+
+  function explodeRocket(){
+    rocket.exploded = true;
+    for(let i=0;i<80;i++){
+      const ang = Math.random()*Math.PI*2;
+      const spd = 2 + Math.random()*7;
+      rocket.particles.push({
+        x:rocket.x, y:rocket.y,
+        vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd,
+        cor:CORES[Math.floor(Math.random()*CORES.length)],
+        alpha:1, size:3+Math.random()*4,
+        ay:0.15,
+      });
+    }
+  }
+
+  function drawRocket(x,y,alpha){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = '36px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🚀', x, y);
+    // trilha
+    for(let i=1;i<=6;i++){
+      ctx.globalAlpha = alpha*(0.5/i);
+      ctx.beginPath();
+      ctx.arc(x + (Math.random()-0.5)*6, y + i*10, 5-i*0.6, 0, Math.PI*2);
+      ctx.fillStyle = i%2===0?'#FFD700':'#F7941D';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function frame(now){
+    const elapsed = now - start;
+    const progress = Math.min(elapsed / TOTAL_DURATION, 1);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // fade out global nos últimos 30%
+    const globalAlpha = progress > 0.7 ? 1 - (progress-0.7)/0.3 : 1;
+
+    // Confetes
+    confetes.forEach(c=>{
+      c.x += c.vx;
+      c.y += c.vy;
+      c.vy += 0.07; // gravidade leve
+      c.rot += c.vr;
+      ctx.save();
+      ctx.globalAlpha = globalAlpha;
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.cor;
+      if(c.forma===0){
+        ctx.fillRect(-c.w/2,-c.h/2,c.w,c.h);
+      } else if(c.forma===1){
+        ctx.beginPath();
+        ctx.arc(0,0,c.w/2,0,Math.PI*2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0,-c.h);
+        ctx.lineTo(c.w/2,c.h/2);
+        ctx.lineTo(-c.w/2,c.h/2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    // Foguete
+    if(!rocket.exploded){
+      rocket.y += rocket.vy;
+      rocket.vy += rocket.ay;
+      drawRocket(rocket.x, rocket.y, globalAlpha);
+      if(rocket.y <= rocket.explodeY) explodeRocket();
+    } else {
+      rocket.particles.forEach(p=>{
+        p.x += p.vx; p.y += p.vy;
+        p.vy += p.ay;
+        p.alpha = Math.max(0, p.alpha - 0.018);
+        ctx.save();
+        ctx.globalAlpha = p.alpha * globalAlpha;
+        ctx.fillStyle = p.cor;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      });
+      // estrelas douradas pulsando no ponto de explosão
+      if(elapsed < 2000){
+        const pulse = Math.sin(elapsed*0.015)*0.5+0.5;
+        ctx.save();
+        ctx.globalAlpha = pulse * globalAlpha * 0.7;
+        ctx.font = `${28+pulse*16}px serif`;
+        ctx.textAlign='center';
+        ctx.textBaseline='middle';
+        ctx.fillText('⭐', rocket.x, rocket.explodeY);
+        ctx.restore();
+      }
+    }
+
+    if(progress < 1){
+      requestAnimationFrame(frame);
+    } else {
+      canvas.remove();
+    }
+  }
+
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

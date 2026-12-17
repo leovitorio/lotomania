@@ -1,0 +1,46 @@
+name: Migrações do Supabase
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**']
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Crie o secret SUPABASE_DB_URL em Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+
+      - name: Instalar psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Aplicar migrações pendentes
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "
+            create table if not exists public.schema_migrations (
+              nome text primary key,
+              aplicada_em timestamptz default now()
+            );"
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            nome=$(basename "$f")
+            ja=$(psql "$DATABASE_URL" -tAc "select 1 from public.schema_migrations where nome = '$nome'")
+            if [ "$ja" = "1" ]; then
+              echo "✓ $nome (já aplicada)"
+              continue
+            fi
+            echo "→ aplicando $nome"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction \
+              -f "$f" \
+              -c "insert into public.schema_migrations (nome) values ('$nome')"
+          done
