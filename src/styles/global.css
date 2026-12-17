@@ -780,9 +780,15 @@ select option{background:#fff;}
   .sidebar,.sidebar-backdrop,#menuToggle{ display:none !important; }
   .bottom-nav{
     display:flex; position:fixed; left:0; right:0; bottom:0; z-index:400;
-    background:rgba(255,255,255,.96); backdrop-filter:blur(10px);
+    /* A faixa sob os botões do sistema (voltar/início/janelas) fica na cor da loteria:
+       no Android recente e no iPhone a página é desenhada por trás dessa barra */
+    background:linear-gradient(to top,
+      var(--orange) 0, var(--orange) env(safe-area-inset-bottom, 0px),
+      rgba(255,255,255,.96) env(safe-area-inset-bottom, 0px));
+    backdrop-filter:blur(10px);
     border-top:1px solid var(--border); box-shadow:0 -4px 18px rgba(0,0,0,.06);
     padding:4px 4px calc(4px + env(safe-area-inset-bottom));
+    transition:background .3s;
   }
   .bottom-nav-item{
     flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
