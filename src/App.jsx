@@ -234,11 +234,23 @@ export default function App() {
     showToast(resultados.every(Boolean) ? `✓ Jogo ${acao}${extra} no Supabase!` : `⚠️ Jogo ${acao}${extra} só neste aparelho`);
   };
 
-  const excluirJogo = async jogo => {
-    if (!window.confirm('Excluir este jogo?')) return;
-    setJogos(js => js.filter(j => j.id !== jogo.id));
-    const ok = await removeJogo(jogo.id);
-    showToast(ok ? 'Jogo excluído do Supabase.' : 'Jogo excluído localmente.');
+  const excluirJogo = jogo => {
+    setConfirm({
+      title: 'Excluir jogo',
+      msg: (
+        <>
+          Tem certeza que deseja <b>excluir</b> o jogo <b>{jogo.nome || 'Sem nome'}</b>?<br />
+          <span style={{ color: 'var(--muted)', fontSize: '.82rem' }}>Esta ação não pode ser desfeita.</span>
+        </>
+      ),
+      okLabel: 'Excluir',
+      danger: true,
+      onOk: async () => {
+        setJogos(js => js.filter(j => j.id !== jogo.id));
+        const ok = await removeJogo(jogo.id);
+        showToast(ok ? '✓ Jogo excluído.' : '⚠️ Jogo excluído só neste aparelho.');
+      },
+    });
   };
 
   const usarJogo = jogo => {

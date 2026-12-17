@@ -630,3 +630,48 @@ select option{background:#fff;}
   .instalar-btn{ padding:0 9px; }
   .instalar-txt{ display:none; }
 }
+
+/* ═══════════════════════════════════════
+   MODAL DE CONFIRMAÇÃO (moderno)
+═══════════════════════════════════════ */
+.confirm-overlay{
+  position:fixed; inset:0; z-index:1100; display:flex; align-items:center; justify-content:center; padding:20px;
+  background:rgba(20,20,20,.45); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  animation:confirmFundo .18s ease-out;
+}
+.confirm-card{
+  width:100%; max-width:380px; background:#fff; border-radius:20px; padding:28px 24px 20px;
+  text-align:center; box-shadow:0 24px 60px rgba(0,0,0,.25);
+  animation:confirmEntrada .24s cubic-bezier(.2,.9,.3,1.2);
+}
+.confirm-icone{
+  width:56px; height:56px; margin:0 auto 14px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--orange-soft); color:var(--orange);
+}
+.confirm-icone.perigo{ background:#fdecea; color:var(--red); }
+.confirm-titulo{ font-size:1.08rem; font-weight:800; color:var(--text); margin-bottom:8px; }
+.confirm-msg{ font-size:.88rem; color:#555; line-height:1.55; margin-bottom:22px; }
+.confirm-msg b{ color:var(--text); }
+.confirm-botoes{ display:flex; gap:10px; }
+.confirm-btn{
+  flex:1; height:44px; border-radius:12px; border:none; cursor:pointer;
+  font-family:inherit; font-size:.9rem; font-weight:700; transition:background .15s, transform .1s;
+}
+.confirm-btn:active{ transform:scale(.97); }
+.confirm-btn.cancelar{ background:#f1f1f1; color:#555; }
+.confirm-btn.cancelar:hover{ background:#e6e6e6; }
+.confirm-btn.ok{ background:var(--orange); color:#fff; }
+.confirm-btn.ok:hover{ background:var(--orange-lt); }
+.confirm-btn.perigo{ background:var(--red); color:#fff; }
+.confirm-btn.perigo:hover{ background:#d63e2f; }
+.confirm-btn:focus-visible{ outline:3px solid rgba(247,148,29,.45); outline-offset:2px; }
+@keyframes confirmFundo{ from{opacity:0} to{opacity:1} }
+@keyframes confirmEntrada{ from{opacity:0; transform:translateY(12px) scale(.94)} to{opacity:1; transform:none} }
+
+/* Entrada suave também nos demais modais */
+.modal-overlay.open{ animation:confirmFundo .18s ease-out; }
+.modal-overlay.open .modal{ animation:confirmEntrada .24s cubic-bezier(.2,.9,.3,1.2); }
+@media (prefers-reduced-motion:reduce){
+  .confirm-overlay,.confirm-card,.modal-overlay.open,.modal-overlay.open .modal{ animation:none; }
+}
