@@ -1,7 +1,7 @@
 /* Cache local (no aparelho) para o app abrir instantaneamente.
    Os dados são revalidados com o Supabase em segundo plano. */
-const K_SORTEIOS = 'lotomania:cache:sorteios:v1';
-const K_JOGOS = 'lotomania:cache:jogos:v1';
+const K_SORTEIOS = cfg => `${cfg.id}:cache:sorteios:v1`;
+const K_JOGOS = cfg => `${cfg.id}:cache:jogos:v1`;
 
 function ler(chave) {
   try {
@@ -20,8 +20,8 @@ function gravar(chave, valor) {
 }
 
 /** { versao, total, draws: [{id, nums, data}] } | null */
-export function lerCacheSorteios() {
-  const c = ler(K_SORTEIOS);
+export function lerCacheSorteios(cfg) {
+  const c = ler(K_SORTEIOS(cfg));
   if (!c?.linhas) return null;
   return {
     versao: c.versao,
@@ -30,10 +30,10 @@ export function lerCacheSorteios() {
   };
 }
 
-export function gravarCacheSorteios({ versao, total, draws }) {
+export function gravarCacheSorteios(cfg, { versao, total, draws }) {
   // formato compacto: [id, nums, data]
-  gravar(K_SORTEIOS, { versao, total, linhas: draws.map(d => (d.data ? [d.id, d.nums, d.data] : [d.id, d.nums])) });
+  gravar(K_SORTEIOS(cfg), { versao, total, linhas: draws.map(d => (d.data ? [d.id, d.nums, d.data] : [d.id, d.nums])) });
 }
 
-export const lerCacheJogos = () => ler(K_JOGOS);
-export const gravarCacheJogos = jogos => gravar(K_JOGOS, jogos);
+export const lerCacheJogos = cfg => ler(K_JOGOS(cfg));
+export const gravarCacheJogos = (cfg, jogos) => gravar(K_JOGOS(cfg), jogos);

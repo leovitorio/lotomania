@@ -1,6 +1,20 @@
-# Lotomania
+# Lotomania · Lotofácil
 
-App de resultados, atraso e análise da Lotomania — React + Vite, dados no Supabase.
+App de resultados, atraso e análise da **Lotomania** e da **Lotofácil** — React + Vite, dados no Supabase.
+
+## Loterias
+
+Tudo que muda entre as loterias (números, quantidade sorteada, faixas de prêmio, cores,
+tabelas) está em `src/lib/loterias.js`, usado pelo app e pelo robô. No primeiro acesso o
+app pergunta qual loteria acompanhar; o botão no topo (ou "Loteria" na barra inferior do
+celular) troca a qualquer momento. Cada loteria tem suas tabelas (`<loteria>_sorteios`,
+`<loteria>_jogos`) e seu cache no aparelho.
+
+Importar o histórico completo de uma loteria (não sobrescreve concursos existentes):
+
+```bash
+npm run importar -- lotofacil
+```
 
 ## Desempenho
 
@@ -71,7 +85,7 @@ O `.env` não é enviado ao GitHub (está no `.gitignore`).
 - **iPhone (iOS 16.4+):** primeiro Compartilhar → "Adicionar à Tela de Início",
   depois abra pelo ícone e ative pelo sininho.
 - O robô `.github/workflows/resultado.yml` roda nas noites de sorteio, busca o
-  resultado oficial, salva no Supabase e notifica os aparelhos inscritos.
+  resultado oficial de cada loteria, salva no Supabase e notifica os aparelhos inscritos.
 
 Secrets necessários no GitHub: `SUPABASE_DB_URL` e `VAPID_PRIVATE_KEY`.
 

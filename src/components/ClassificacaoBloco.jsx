@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { pad2 } from '../lib/draws.js';
+import { useLoteria } from '../lib/loteriaContext.js';
 
 /* Dimensões dos dois usos: aba "Análise" de um sorteio e tela "Análise Geral". */
 const VARIANTES = {
@@ -55,6 +56,7 @@ function Grupo({ label, cor, corLabel, nums, pct, texto, borda, dotBorda, v, var
 
 /** Divide `nums` entre grupo A e B conforme `grupo` (ver GRUPOS em constants.js). */
 function ClassificacaoBloco({ grupo: g, nums, variante = 'sorteio' }) {
+  const cfg = useLoteria();
   const v = VARIANTES[variante];
   const base = g.filtro ? nums.filter(g.filtro) : nums;
   const grupoA = base.filter(g.simA);
@@ -72,8 +74,8 @@ function ClassificacaoBloco({ grupo: g, nums, variante = 'sorteio' }) {
         <span style={{ fontWeight: 700, fontSize: v.titulo, color: 'var(--text)' }}>{g.titulo}</span>
         {variante === 'geral' ? (
           <span style={{ fontSize: '.72rem', color: 'var(--muted2)', marginLeft: 'auto' }}>{total} números analisados</span>
-        ) : total < 20 && (
-          <span style={{ fontSize: '.68rem', color: 'var(--muted2)', marginLeft: 'auto' }}>{total} de 20 números</span>
+        ) : total < cfg.sorteados && (
+          <span style={{ fontSize: '.68rem', color: 'var(--muted2)', marginLeft: 'auto' }}>{total} de {cfg.sorteados} números</span>
         )}
       </div>
 

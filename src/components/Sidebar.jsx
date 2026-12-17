@@ -1,65 +1,35 @@
-import { ativarNotificacoes, desativarNotificacoes, usePush } from '../lib/push.js';
-import { showToast } from '../lib/toast.js';
+import { useState } from 'react';
+import ToggleNotificacoes from './ToggleNotificacoes.jsx';
+import { Logo } from './EscolherLoteria.jsx';
+import { useLoteria } from '../lib/loteriaContext.js';
 
 export const PAGES = [
-  { id: 'sorteios', icon: '📋', label: 'Sorteios' },
-  { id: 'jogos', icon: '🎯', label: 'Meus Jogos' },
-  { id: 'analise-geral', icon: '🔬', label: 'Análise Geral' },
+  { id: 'sorteios', icon: '📋', label: 'Sorteios', curto: 'Sorteios' },
+  { id: 'jogos', icon: '🎯', label: 'Meus Jogos', curto: 'Jogos' },
+  { id: 'analise-geral', icon: '🔬', label: 'Análise Geral', curto: 'Análise' },
 ];
 
-/** Linha do menu com interruptor para ligar/desligar as notificações deste aparelho. */
-function ToggleNotificacoes() {
-  const push = usePush();
-  const indisponivel = push.suporte !== 'ok' || push.permissao === 'denied';
+export default function Sidebar({ page, onNavigate, open, onClose, storage }) {
+  const cfg = useLoteria();
+  // No computador o menu abre ao passar o mouse; depois de escolher uma tela ele recolhe
+  // (e só volta a abrir quando o mouse sair e entrar de novo).
+  const [recolhida, setRecolhida] = useState(false);
 
-  const alternar = async () => {
-    if (push.carregando) return;
-    showToast(push.ativo ? await desativarNotificacoes() : await ativarNotificacoes());
+  const ir = id => {
+    setRecolhida(true);
+    onNavigate(id);
   };
 
-  const dica = push.suporte === 'ios-install'
-    ? 'Instale o app para ativar'
-    : push.suporte === 'unsupported'
-      ? 'Não suportado neste navegador'
-      : push.permissao === 'denied'
-        ? 'Bloqueadas no navegador'
-        : push.ativo ? 'Ativadas' : 'Desativadas';
-
-  return (
-    <div
-      className={`nav-item nav-toggle${push.ativo ? ' ligado' : ''}${indisponivel ? ' indisponivel' : ''}`}
-      onClick={alternar}
-      role="switch"
-      aria-checked={push.ativo}
-      aria-label="Notificações"
-      title={`Notificações: ${dica}`}
-    >
-      <span className="nav-icon">{push.ativo ? '🔔' : '🔕'}</span>
-      <span className="nav-label nav-toggle-texto">
-        <span>Notificações</span>
-        <small>{dica}</small>
-      </span>
-      <span className={`switch${push.ativo ? ' on' : ''}${push.carregando ? ' carregando' : ''}`} aria-hidden>
-        <span className="switch-bola" />
-      </span>
-    </div>
-  );
-}
-
-export default function Sidebar({ page, onNavigate, open, onClose, storage }) {
   return (
     <>
       <div className={`sidebar-backdrop${open ? ' visible' : ''}`} onClick={onClose} />
-      <aside className={`sidebar${open ? ' open' : ''}`}>
+      <aside
+        className={`sidebar${open ? ' open' : ''}${recolhida && !open ? ' recolhida' : ''}`}
+        onMouseLeave={() => setRecolhida(false)}
+      >
         <div className="sidebar-logo">
-          <svg viewBox="0 0 28 28" fill="none">
-            <circle cx="8.5" cy="8.5" r="7" fill="#F7941D" opacity=".9" />
-            <circle cx="19.5" cy="8.5" r="7" fill="#F7941D" opacity=".6" />
-            <circle cx="8.5" cy="19.5" r="7" fill="#F7941D" opacity=".5" />
-            <circle cx="19.5" cy="19.5" r="7" fill="#F7941D" opacity=".75" />
-            <circle cx="14" cy="14" r="3.5" fill="#F7941D" opacity=".35" />
-          </svg>
-          <span className="sidebar-logo-text">Lotomania</span>
+          <Logo cor={cfg.cor} />
+          <span className="sidebar-logo-text">{cfg.nome}</span>
         </div>
 
         <nav className="sidebar-nav">
@@ -67,7 +37,7 @@ export default function Sidebar({ page, onNavigate, open, onClose, storage }) {
             <div
               key={p.id}
               className={`nav-item${page === p.id ? ' active' : ''}`}
-              onClick={() => onNavigate(p.id)}
+              onClick={() => ir(p.id)}
             >
               <span className="nav-icon">{p.icon}</span>
               <span className="nav-label">{p.label}</span>

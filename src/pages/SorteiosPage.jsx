@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import DrawCard from '../components/DrawCard.jsx';
 import { computeStats, filterDraws, pad4 } from '../lib/draws.js';
-import { LEGENDA_PREMIOS, PREMIO_BG, PREMIO_COR, PREMIO_MSG } from '../lib/constants.js';
+import { useLoteria } from '../lib/loteriaContext.js';
 
 function StatsBar({ stats }) {
   return (
@@ -15,11 +15,13 @@ function StatsBar({ stats }) {
 }
 
 function LegendaPremiacao({ draws, jogoSet }) {
+  const cfg = useLoteria();
   // Banner de parabéns conforme os acertos no sorteio mais recente
   const recente = draws[draws.length - 1];
   const acertos = recente ? recente.nums.filter(n => jogoSet.has(n)).length : -1;
-  const msg = recente && PREMIO_MSG[acertos];
-  const dourado = acertos === 0 || acertos === 20;
+  const premio = recente && cfg.premios[acertos];
+  const msg = premio?.msg;
+  const dourado = !!premio?.especial;
 
   return (
     <div
@@ -33,15 +35,15 @@ function LegendaPremiacao({ draws, jogoSet }) {
         <div
           style={{
             width: '100%', marginBottom: 8, padding: '14px 18px', borderRadius: 10, fontSize: '.95rem',
-            fontWeight: 700, lineHeight: 1.5, letterSpacing: '.01em', background: PREMIO_BG[acertos],
-            border: `1.5px solid ${PREMIO_COR[acertos]}`, color: dourado ? '#7a6000' : PREMIO_COR[acertos],
+            fontWeight: 700, lineHeight: 1.5, letterSpacing: '.01em', background: premio?.bg,
+            border: `1.5px solid ${premio?.cor}`, color: dourado ? '#7a6000' : premio?.cor,
           }}
         >
           {msg(pad4(recente.id))}
         </div>
       )}
       <span style={{ color: 'var(--muted)', fontWeight: 600, flexShrink: 0 }}>Premiação:</span>
-      {LEGENDA_PREMIOS.map(p => (
+      {cfg.legenda.map(p => (
         <span key={p.num} style={{ display: 'contents' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: p.cor, display: 'inline-block', flexShrink: 0 }} />
@@ -53,7 +55,7 @@ function LegendaPremiacao({ draws, jogoSet }) {
       ))}
       <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <span style={{ width: 12, height: 12, borderRadius: '50%', background: '#e0e0e0', display: 'inline-block', flexShrink: 0 }} />
-        <span style={{ color: '#bbb' }}>1–14 sem prêmio</span>
+        <span style={{ color: '#bbb' }}>{cfg.especiais.includes(0) ? 1 : 0}–{cfg.premioMinimo - 1} sem prêmio</span>
       </span>
     </div>
   );
@@ -62,8 +64,9 @@ function LegendaPremiacao({ draws, jogoSet }) {
 const LOTE = 30; // cards carregados por vez no scroll infinito
 
 function SorteiosPage({
-  active, draws, jogoAtivo, onClearJogo, onOpenDraw, onAddSorteio,
+  active, draws, carregado, jogoAtivo, onClearJogo, onOpenDraw, onAddSorteio,
 }) {
+  const cfg = useLoteria();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');          // busca com debounce
   const [order, setOrder] = useState('desc');
@@ -78,7 +81,7 @@ function SorteiosPage({
   }, [search]);
 
   const filtered = useMemo(() => filterDraws(draws, query, order), [draws, query, order]);
-  const stats = useMemo(() => computeStats(draws), [draws]);
+  const stats = useMemo(() => computeStats(draws, cfg), [draws, cfg]);
   const slice = filtered.slice(0, visiveis);
   const temMais = visiveis < filtered.length;
 
@@ -107,7 +110,9 @@ function SorteiosPage({
 
   return (
     <div ref={pageRef} className={`page${active ? ' active' : ''}`}>
-      {!hasData && <div className="empty-msg">Nenhum sorteio ainda. Os resultados são buscados automaticamente após cada sorteio.</div>}
+      {!hasData && (carregado
+        ? <div className="empty-msg">Nenhum sorteio ainda. Os resultados são buscados automaticamente após cada sorteio.</div>
+        : <div className="carregando-lista"><span className="carregando-roda" />Carregando os concursos da {cfg.nome}…</div>)}
 
       {hasData && stats && <StatsBar stats={stats} />}
 

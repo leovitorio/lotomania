@@ -1,13 +1,15 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Sidebar, { PAGES } from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import Toast from './components/Toast.jsx';
 import Sininho from './components/Sininho.jsx';
 import InstalarApp from './components/InstalarApp.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
+import BottomNav from './components/BottomNav.jsx';
+import EscolherLoteria, { BotaoLoteria } from './components/EscolherLoteria.jsx';
 import SorteiosPage from './pages/SorteiosPage.jsx';
 import JogosPage from './pages/JogosPage.jsx';
-import { ALL_NUMS, createDrawIndex, pad4, prepareDraws } from './lib/draws.js';
+import { createDrawIndex, pad4, prepareDraws } from './lib/draws.js';
 import { deleteSorteio, fetchJogos, removeJogo, saveJogo, upsertSorteios } from './lib/supabase.js';
 import { gravarCacheJogos, gravarCacheSorteios, lerCacheJogos, lerCacheSorteios } from './lib/cache.js';
 import { sincronizarSorteios } from './lib/sync.js';
@@ -15,6 +17,8 @@ import { showToast } from './lib/toast.js';
 import { useStable } from './lib/useStable.js';
 import { fecharSplash } from './lib/splash.js';
 import { inicializarPush } from './lib/push.js';
+import { LOTERIAS, aplicarTema, lerLoteriaSalva, salvarLoteria } from './lib/loterias.js';
+import { LoteriaContext, useLoteria } from './lib/loteriaContext.js';
 
 /* Carregados só quando usados (deixa a abertura do app mais leve) */
 const AnaliseGeralPage = lazy(() => import('./pages/AnaliseGeralPage.jsx'));
@@ -26,14 +30,56 @@ const storageOk = quando => ({ online: true, text: `Supabase · ${quando || ''}`
 const STORAGE_OFF = { online: false, text: 'Supabase indisponível' };
 const fmtVersao = v => (v ? new Date(v).toLocaleString('pt-BR') : '');
 
+/** Loteria vinda de um link (?loteria=lotofacil, usado pelas notificações) ou a escolhida antes. */
+function loteriaInicial() {
+  const url = new URL(location.href);
+  const daUrl = LOTERIAS[url.searchParams.get('loteria')];
+  if (daUrl) {
+    url.searchParams.delete('loteria');
+    history.replaceState(null, '', url);
+    salvarLoteria(daUrl.id);
+    return daUrl;
+  }
+  return lerLoteriaSalva();
+}
+
 export default function App() {
+  const [cfg, setCfg] = useState(loteriaInicial);   // null = primeiro acesso: pergunta qual loteria
+  const [escolhendo, setEscolhendo] = useState(false);
+  const paginaAtual = useRef('sorteios');           // a tela continua a mesma ao trocar de loteria
+
+  useLayoutEffect(() => { if (cfg) aplicarTema(cfg); }, [cfg]);
+  useEffect(() => { if (!cfg) fecharSplash(); }, [cfg]);
+
+  const escolher = useCallback(id => {
+    salvarLoteria(id);
+    setEscolhendo(false);
+    setCfg(atual => (atual?.id === id ? atual : LOTERIAS[id]));
+  }, []);
+  const onTrocarLoteria = useCallback(() => setEscolhendo(true), []);
+  const onPagina = useCallback(id => { paginaAtual.current = id; }, []);
+
+  if (!cfg) return <EscolherLoteria primeiroAcesso onEscolher={escolher} />;
+
+  return (
+    <LoteriaContext.Provider value={cfg}>
+      <Painel key={cfg.id} paginaInicial={paginaAtual.current} onPagina={onPagina} onTrocarLoteria={onTrocarLoteria} />
+      {escolhendo && <EscolherLoteria atual={cfg.id} onEscolher={escolher} onClose={() => setEscolhendo(false)} />}
+    </LoteriaContext.Provider>
+  );
+}
+
+/** O app de uma loteria. É recriado do zero (key) quando a loteria muda. */
+function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
+  const cfg = useLoteria();
   /* ── Estado (começa do cache local: o app abre instantaneamente) ── */
-  const cacheInicial = useMemo(lerCacheSorteios, []);
-  const [page, setPage] = useState('sorteios');
-  const [visitadas, setVisitadas] = useState(() => new Set(['sorteios']));
+  const cacheInicial = useMemo(() => lerCacheSorteios(cfg), [cfg]);
+  const [page, setPage] = useState(paginaInicial);
+  const [visitadas, setVisitadas] = useState(() => new Set(['sorteios', paginaInicial]));
+  const [carregado, setCarregado] = useState(!!cacheInicial);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [draws, setDraws] = useState(() => (cacheInicial ? prepareDraws(cacheInicial.draws) : []));
-  const [jogos, setJogos] = useState(() => lerCacheJogos() || []);
+  const [jogos, setJogos] = useState(() => lerCacheJogos(cfg) || []);
   const [storage, setStorage] = useState(() =>
     cacheInicial ? { online: false, text: 'Dados do aparelho · conferindo…' } : { online: false, text: 'Conectando…' }
   );
@@ -47,7 +93,7 @@ export default function App() {
   const drawsRef = useRef(draws);
   drawsRef.current = draws;
 
-  const index = useMemo(() => createDrawIndex(draws), [draws]);
+  const index = useMemo(() => createDrawIndex(draws, cfg), [draws, cfg]);
   const existingIds = useMemo(() => new Set(draws.map(d => d.id)), [draws]);
   const atrasoDraw = useMemo(() => (atrasoId !== null ? draws.find(d => d.id === atrasoId) : null), [atrasoId, draws]);
   const clearJogo = useCallback(() => setJogoAtivo(null), []);
@@ -60,7 +106,7 @@ export default function App() {
   }, []);
   async function executarSync(avisarNovos) {
     try {
-      const res = await sincronizarSorteios(sincronia.current);
+      const res = await sincronizarSorteios(cfg, sincronia.current);
       if (!res) { setStorage(STORAGE_OFF); return; }
       setStorage(storageOk(fmtVersao(res.versao)));
       if (!res.mudou) return;
@@ -72,6 +118,8 @@ export default function App() {
     } catch (e) {
       console.error('Sincronização:', e);
       setStorage(STORAGE_OFF);
+    } finally {
+      setCarregado(true);
     }
   }
 
@@ -80,7 +128,7 @@ export default function App() {
     inicializarPush();
     const dados = Promise.all([
       sincronizar({ avisarNovos: true }),
-      fetchJogos().then(js => js && setJogos(js)),
+      fetchJogos(cfg).then(js => js && setJogos(js)),
     ]);
     const telas = Promise.all([
       import('./pages/AnaliseGeralPage.jsx'),
@@ -99,7 +147,7 @@ export default function App() {
         setTimeout(() => import('./lib/celebracao.js').then(m => m.celebrarJackpot()), 1000);
         showToast('🏆 Parabéns! Prêmio máximo!');
       }
-      if (!drawsRef.current.length) showToast('⚠️ Nenhum sorteio encontrado no Supabase.');
+      if (!sincronia.current?.draws?.length) showToast('⚠️ Nenhum sorteio encontrado no Supabase.');
     });
   }, [sincronizar]);
 
@@ -117,7 +165,7 @@ export default function App() {
     };
   }, [sincronizar]);
 
-  useEffect(() => { gravarCacheJogos(jogos); }, [jogos]);
+  useEffect(() => { gravarCacheJogos(cfg, jogos); }, [cfg, jogos]);
 
   /* ── Esc fecha modais ── */
   useEffect(() => {
@@ -134,17 +182,18 @@ export default function App() {
 
   const navigate = useCallback(id => {
     setPage(id);
+    onPagina(id);
     setVisitadas(v => (v.has(id) ? v : new Set(v).add(id)));
     setSidebarOpen(false);
-  }, []);
+  }, [onPagina]);
 
   /* ── Gravação otimista: a tela muda na hora; se o servidor falhar, desfaz ── */
   const salvarSorteios = async ({ lista, gravar = [], excluir = [], msg }) => {
     const anterior = drawsRef.current;
     setDraws(prepareDraws(lista));
     showToast('🔄 Salvando…');
-    let ok = gravar.length ? await upsertSorteios(gravar) : true;
-    for (const id of excluir) ok = ok && (await deleteSorteio(id));
+    let ok = gravar.length ? await upsertSorteios(cfg, gravar) : true;
+    for (const id of excluir) ok = ok && (await deleteSorteio(cfg, id));
     if (!ok) {
       setDraws(anterior);
       showToast('⚠️ Erro ao salvar no Supabase. Alteração desfeita.');
@@ -153,7 +202,7 @@ export default function App() {
     // O app já conhece o novo estado: a sincronização só baixa o que for diferente
     const plano = prepareDraws(lista).map(({ _numSet, ...d }) => d);
     sincronia.current = { versao: sincronia.current?.versao ?? null, total: plano.length, draws: plano };
-    gravarCacheSorteios(sincronia.current);
+    gravarCacheSorteios(cfg, sincronia.current);
     showToast(msg);
     sincronizar({ avisarNovos: false });
     return true;
@@ -189,7 +238,7 @@ export default function App() {
       title: editando ? 'Salvar alterações' : 'Adicionar sorteio',
       msg: editando
         ? <>Salvar as alterações do concurso <b>{label}</b>?</>
-        : <>Adicionar o concurso <b>{label}</b> com os 20 números selecionados?</>,
+        : <>Adicionar o concurso <b>{label}</b> com os {cfg.sorteados} números selecionados?</>,
       okLabel: 'Salvar',
       onOk: () => {
         const novo = { id, nums, data };
@@ -222,7 +271,7 @@ export default function App() {
       paraSalvar.push(novo);
     }
     if (modo === 'espelho') {
-      const espelho = { id: Date.now() + 1, nome: `${nome} (Espelho)`, nums: ALL_NUMS.filter(n => !selected.has(n)), criadoEm: hoje };
+      const espelho = { id: Date.now() + 1, nome: `${nome} (Espelho)`, nums: cfg.numeros.filter(n => !selected.has(n)), criadoEm: hoje };
       next = [...next, espelho];
       paraSalvar.push(espelho);
     }
@@ -230,7 +279,7 @@ export default function App() {
     setJogos(next);
     setJogoModal(null);
 
-    const resultados = await Promise.all(paraSalvar.map(saveJogo));
+    const resultados = await Promise.all(paraSalvar.map(j => saveJogo(cfg, j)));
     const acao = editing ? 'atualizado' : 'salvo';
     const extra = modo === 'espelho' ? ' + espelho' : '';
     showToast(resultados.every(Boolean) ? `✓ Jogo ${acao}${extra} no Supabase!` : `⚠️ Jogo ${acao}${extra} só neste aparelho`);
@@ -249,7 +298,7 @@ export default function App() {
       danger: true,
       onOk: async () => {
         setJogos(js => js.filter(j => j.id !== jogo.id));
-        const ok = await removeJogo(jogo.id);
+        const ok = await removeJogo(cfg, jogo.id);
         showToast(ok ? '✓ Jogo excluído.' : '⚠️ Jogo excluído só neste aparelho.');
       },
     });
@@ -262,7 +311,7 @@ export default function App() {
     if (recente) {
       const set = new Set(jogo.nums);
       const acertos = recente.nums.filter(n => set.has(n)).length;
-      if (acertos === 0 || acertos === 20) {
+      if (cfg.premios[acertos]?.especial) {
         setTimeout(() => import('./lib/celebracao.js').then(m => m.celebrarJackpot()), 300);
       }
     }
@@ -279,9 +328,9 @@ export default function App() {
   /* ── Topbar ── */
   const titulo = PAGES.find(p => p.id === page).label;
   const sub = {
-    sorteios: draws.length ? `${draws.length.toLocaleString('pt-BR')} concursos carregados` : 'Carregue o arquivo de resultados',
+    sorteios: draws.length ? `${draws.length.toLocaleString('pt-BR')} concursos carregados` : carregado ? 'Nenhum concurso' : 'Carregando concursos…',
     jogos: `${jogos.length} jogo(s) cadastrado(s)`,
-    'analise-geral': 'Classificação dos 100 números da Lotomania (00–99)',
+    'analise-geral': `Classificação dos ${cfg.numeros.length} números da ${cfg.nome} (${cfg.intervalo})`,
   }[page];
 
   return (
@@ -293,6 +342,7 @@ export default function App() {
 
       <div className="main">
         <Topbar title={titulo} sub={sub} onToggleMenu={() => setSidebarOpen(o => !o)}>
+          <BotaoLoteria onClick={onTrocarLoteria} />
           <InstalarApp />
           <Sininho draws={draws} onOpenDraw={setAtrasoId} />
         </Topbar>
@@ -300,6 +350,7 @@ export default function App() {
         <SorteiosPage
           active={page === 'sorteios'}
           draws={draws}
+          carregado={carregado}
           jogoAtivo={jogoAtivo}
           onClearJogo={clearJogo}
           onOpenDraw={setAtrasoId}
@@ -352,6 +403,8 @@ export default function App() {
           />
         )}
       </Suspense>
+
+      <BottomNav page={page} onNavigate={navigate} onTrocarLoteria={onTrocarLoteria} />
 
       {confirm && <ConfirmModal confirm={confirm} onClose={() => setConfirm(null)} />}
 

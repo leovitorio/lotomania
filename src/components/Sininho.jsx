@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { pad2, pad4 } from '../lib/draws.js';
-import { ativarNotificacoes, usePush } from '../lib/push.js';
-import { showToast } from '../lib/toast.js';
-
-const CHAVE = 'lotomania:ultimoConcursoVisto';
+import { useLoteria } from '../lib/loteriaContext.js';
+import ToggleNotificacoes from './ToggleNotificacoes.jsx';
 
 /** Sininho do topo: avisa concursos novos desde a última visita e ativa notificações. */
 export default function Sininho({ draws, onOpenDraw }) {
   const [aberto, setAberto] = useState(false);
-  const push = usePush();
+  const CHAVE = `${useLoteria().id}:ultimoConcursoVisto`;
   const [ultimoVisto, setUltimoVisto] = useState(() => {
     const v = parseInt(localStorage.getItem(CHAVE));
     return Number.isFinite(v) ? v : null;
@@ -22,7 +20,7 @@ export default function Sininho({ draws, onOpenDraw }) {
       localStorage.setItem(CHAVE, maxId);
       setUltimoVisto(maxId);
     }
-  }, [maxId, ultimoVisto]);
+  }, [maxId, ultimoVisto, CHAVE]);
 
   // Fecha o painel ao clicar fora
   useEffect(() => {
@@ -47,8 +45,6 @@ export default function Sininho({ draws, onOpenDraw }) {
     setAberto(false);
     if (maxId !== null) setUltimoVisto(maxId);
   };
-
-  const ativar = async () => showToast(await ativarNotificacoes());
 
   return (
     <div className="sininho" ref={ref}>
@@ -75,13 +71,7 @@ export default function Sininho({ draws, onOpenDraw }) {
           )}
 
           <div className="sininho-rodape">
-            {push.ativo ? (
-              <span className="sininho-ok">✓ Notificações ativadas neste aparelho</span>
-            ) : (
-              <button className="btn btn-sm" style={{ width: '100%' }} onClick={ativar}>
-                🔔 Avisar no celular quando sair resultado
-              </button>
-            )}
+            <ToggleNotificacoes className="sininho-toggle" />
           </div>
         </div>
       )}

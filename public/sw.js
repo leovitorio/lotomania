@@ -1,5 +1,5 @@
 /* Service worker: cache do app (abre rápido e funciona offline) + notificações push. */
-const VERSAO = 'lotomania-v4';
+const VERSAO = 'lotomania-v5';
 const ESTATICOS = `${VERSAO}-estaticos`;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -67,7 +67,11 @@ self.addEventListener('notificationclick', e => {
   const url = new URL(e.notification.data?.url || './', self.registration.scope).href;
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-      for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
+      const app = list.find(c => c.url.startsWith(self.registration.scope) && 'focus' in c);
+      if (app) {
+        // App já aberto: leva para a loteria (e comemoração) da notificação
+        return app.focus().then(c => (new URL(url).search && c?.navigate ? c.navigate(url).catch(() => c) : c));
+      }
       return self.clients.openWindow(url);
     })
   );

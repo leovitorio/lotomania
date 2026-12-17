@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "migrate": "node scripts/migrate.mjs",
     "resultado": "node scripts/check-resultado.mjs",
-    "notificar-teste": "node scripts/check-resultado.mjs --teste"
+    "notificar-teste": "node scripts/check-resultado.mjs --teste",
+    "importar": "node scripts/importar-historico.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

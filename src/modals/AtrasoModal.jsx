@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import Modal from '../components/Modal.jsx';
 import ClassificacaoBloco from '../components/ClassificacaoBloco.jsx';
-import { ALL_NUMS, delayColor, pad2, pad4 } from '../lib/draws.js';
+import { delayColor, pad2, pad4 } from '../lib/draws.js';
+import { useLoteria } from '../lib/loteriaContext.js';
 import { GRUPOS } from '../lib/constants.js';
 
-const TABS = [
+const tabs = cfg => [
   { id: 'grade', label: 'Grade de Atraso' },
-  { id: 'ranking', label: 'Ranking Top 20' },
+  { id: 'ranking', label: `Ranking Top ${cfg.sorteados}` },
   { id: 'ranking-full', label: 'Ranking Completo' },
   { id: 'analise', label: 'Análise' },
 ];
 
 /* ── Aba: Grade de atraso ── */
 function GradeTab({ draw, delay, maxDelay }) {
+  const cfg = useLoteria();
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -35,8 +37,14 @@ function GradeTab({ draw, delay, maxDelay }) {
         })}
         <span style={{ fontSize: '.65rem', color: 'var(--green)', marginLeft: 4, whiteSpace: 'nowrap' }}>■ borda verde = sorteado</span>
       </div>
-      <div className="delay-grid">
-        {ALL_NUMS.map(n => {
+      <div
+        className={`delay-grid${cfg.colunas <= 5 ? ' grande' : ''}`}
+        style={{
+          gridTemplateColumns: `repeat(${cfg.colunas},1fr)`,
+          gridTemplateRows: `repeat(${cfg.numeros.length / cfg.colunas},1fr)`,
+        }}
+      >
+        {cfg.numeros.map(n => {
           const d = delay[n];
           const c = delayColor(d, maxDelay);
           const sorteado = draw._numSet.has(n);
@@ -57,14 +65,15 @@ function GradeTab({ draw, delay, maxDelay }) {
   );
 }
 
-/* ── Aba: Ranking dos 20 sorteados ── */
+/* ── Aba: Ranking dos números sorteados ── */
 function RankingTab({ draw, delay, maxDelay }) {
+  const cfg = useLoteria();
   const ranked = [...draw.nums].sort((a, b) => delay[b] - delay[a]);
   const maxD = delay[ranked[0]] || 1;
   return (
     <>
       <p style={{ fontSize: '.78rem', color: 'var(--muted)', marginBottom: 12 }}>
-        Os 20 números sorteados no concurso <b style={{ color: 'var(--orange)' }}>{pad4(draw.id)}</b>, ordenados pelo atraso antes de sair.
+        Os {cfg.sorteados} números sorteados no concurso <b style={{ color: 'var(--orange)' }}>{pad4(draw.id)}</b>, ordenados pelo atraso antes de sair.
       </p>
       <div className="ranking-list">
         {ranked.map((n, i) => {
@@ -89,15 +98,16 @@ function RankingTab({ draw, delay, maxDelay }) {
 
 /* ── Aba: Ranking completo (atual + 2 anteriores) ── */
 function RankingFullTab({ draw, index, selected, setSelected }) {
+  const cfg = useLoteria();
   const idx = index.indexOf(draw);
   const prev1 = idx >= 1 ? index.sorted[idx - 1] : null;
   const prev2 = idx >= 2 ? index.sorted[idx - 2] : null;
 
   // Par de colunas por concurso: "Antes do sorteio" (atraso acumulado) e
-  // "Com o sorteio" (os 20 sorteados zeram o atraso)
+  // "Com o sorteio" (os sorteados zeram o atraso)
   const parCols = (d, label) => {
     const dl = index.calcDelay(d);
-    const after = ALL_NUMS.map(n => (d._numSet.has(n) ? 0 : dl[n]));
+    const after = dl.map((v, n) => (d._numSet.has(n) ? 0 : v));
     const sub = `${label} · ${pad4(d.id)}`;
     return [
       { arr: dl, numSet: d._numSet, titulo: 'Antes do sorteio', sub, select: false },
@@ -122,7 +132,7 @@ function RankingFullTab({ draw, index, selected, setSelected }) {
   return (
     <>
       <p style={{ fontSize: '.78rem', color: 'var(--muted)', marginBottom: 6 }}>
-        Todos os 100 números (00–99) ordenados pelo atraso. Fundo <b style={{ color: 'var(--green)' }}>verde</b> = sorteado naquele concurso.
+        Todos os {cfg.numeros.length} números ({cfg.intervalo}) ordenados pelo atraso. Fundo <b style={{ color: 'var(--green)' }}>verde</b> = sorteado naquele concurso.
         Clique num número nas tabelas “com o sorteio” para <b style={{ color: 'var(--orange)' }}>marcá-lo em todas</b> e comparar a posição.
       </p>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 10, fontSize: '.66rem', color: 'var(--muted)', flexWrap: 'wrap' }}>
@@ -136,7 +146,7 @@ function RankingFullTab({ draw, index, selected, setSelected }) {
       </div>
       <div className="rank-dual">
         {cols.map(c => {
-          const ranked = [...ALL_NUMS].sort((a, b) => c.arr[b] - c.arr[a]);
+          const ranked = [...cfg.numeros].sort((a, b) => c.arr[b] - c.arr[a]);
           return (
             <div key={`${c.sub}-${c.titulo}`} className="rank-col">
               <div className="rank-col-head"><b>{c.titulo}</b><span>{c.sub}</span></div>
@@ -164,11 +174,12 @@ function RankingFullTab({ draw, index, selected, setSelected }) {
 
 /* ── Aba: Análise (primos, Fibonacci…) ── */
 function AnaliseTab({ draw }) {
+  const cfg = useLoteria();
   const nums = [...draw.nums].sort((a, b) => a - b);
   return (
     <>
       <p style={{ fontSize: '.76rem', color: 'var(--muted)', marginBottom: 14 }}>
-        Classificação dos 20 números do concurso <b style={{ color: 'var(--orange)' }}>{pad4(draw.id)}</b>.
+        Classificação dos {cfg.sorteados} números do concurso <b style={{ color: 'var(--orange)' }}>{pad4(draw.id)}</b>.
       </p>
       {GRUPOS.map(g => <ClassificacaoBloco key={g.titulo} grupo={g} nums={nums} variante="sorteio" />)}
     </>
@@ -176,6 +187,7 @@ function AnaliseTab({ draw }) {
 }
 
 export default function AtrasoModal({ draw, index, onClose, onEdit, onDelete }) {
+  const cfg = useLoteria();
   const [tab, setTab] = useState('grade');
   const [selected, setSelected] = useState(() => new Set()); // números marcados no Ranking Completo
   const delay = index.calcDelay(draw);
@@ -198,7 +210,7 @@ export default function AtrasoModal({ draw, index, onClose, onEdit, onDelete }) 
           : 'Sorteados: atraso antes de sair · Não sorteados: atraso incluindo este concurso'}
       </div>
       <div className="modal-atraso modal-tabs" style={{ height: 'auto', overflow: 'visible' }}>
-        {TABS.map(t => (
+        {tabs(cfg).map(t => (
           <button key={t.id} className={`modal-tab${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
             {t.label}
           </button>

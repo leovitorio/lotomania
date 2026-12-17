@@ -1,6 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import ClassificacaoBloco from '../components/ClassificacaoBloco.jsx';
-import { ALL_NUMS, computeConsecutivos, pad2 } from '../lib/draws.js';
+import { computeConsecutivos, pad2 } from '../lib/draws.js';
+import { useLoteria } from '../lib/loteriaContext.js';
 import { COR_FAIXAS, GRUPOS, corPorPct } from '../lib/constants.js';
 
 const mono = "'JetBrains Mono',monospace";
@@ -17,13 +18,14 @@ function CardHeader({ children, right }) {
 }
 
 function Consecutivos({ base }) {
-  const { ranking, semRepeat } = useMemo(() => computeConsecutivos(base), [base]);
+  const cfg = useLoteria();
+  const { ranking, semRepeat } = useMemo(() => computeConsecutivos(base, cfg), [base, cfg]);
 
   if (!base.length) {
     return (
       <div style={card}>
         <CardHeader>Números Consecutivos</CardHeader>
-        <p style={{ fontSize: '.8rem', color: 'var(--muted)', marginTop: 6 }}>Carregue o arquivo de resultados para ver esta análise.</p>
+        <p style={{ fontSize: '.8rem', color: 'var(--muted)', marginTop: 6 }}>Sem sorteios carregados para esta análise.</p>
       </div>
     );
   }
@@ -92,6 +94,7 @@ function Consecutivos({ base }) {
 }
 
 function AnaliseGeralPage({ active, draws }) {
+  const cfg = useLoteria();
   const [qtdRaw, setQtdRaw] = useState('');
   const qtd = parseInt(qtdRaw);
   const base = useMemo(() => (!qtd || qtd <= 0 ? draws : draws.slice(-qtd)), [draws, qtd]);
@@ -121,9 +124,9 @@ function AnaliseGeralPage({ active, draws }) {
 
       <div>
         <p style={{ fontSize: '.8rem', color: 'var(--muted)', marginBottom: 18 }}>
-          Classificação de todos os <b style={{ color: 'var(--orange)' }}>100 números</b> da Lotomania (00 a 99) nos grupos abaixo.
+          Classificação de todos os <b style={{ color: 'var(--orange)' }}>{cfg.numeros.length} números</b> da {cfg.nome} ({cfg.intervalo}) nos grupos abaixo.
         </p>
-        {GRUPOS.map(g => <ClassificacaoBloco key={g.titulo} grupo={g} nums={ALL_NUMS} variante="geral" />)}
+        {GRUPOS.map(g => <ClassificacaoBloco key={g.titulo} grupo={g} nums={cfg.numeros} variante="geral" />)}
         <Consecutivos base={base} />
       </div>
     </div>

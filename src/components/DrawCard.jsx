@@ -1,9 +1,10 @@
 import { memo } from 'react';
 import { pad2, pad4 } from '../lib/draws.js';
-import { PREMIO_CLASS, PREMIO_COR } from '../lib/constants.js';
+import { useLoteria } from '../lib/loteriaContext.js';
 
 /** Card de um concurso. Com `jogoSet`, destaca os acertos e a faixa de prêmio. */
 function DrawCard({ draw, jogoSet, onOpen }) {
+  const cfg = useLoteria();
   if (!jogoSet) {
     return (
       <div className="draw-card" onClick={() => onOpen(draw.id)} title="Ver atraso dos números">
@@ -17,15 +18,16 @@ function DrawCard({ draw, jogoSet, onOpen }) {
   }
 
   const matches = draw.nums.filter(n => jogoSet.has(n)).length;
-  const isJackpot = matches === 0 || matches === 20;
-  const premioClass = PREMIO_CLASS[matches];
+  const premio = cfg.premios[matches];
+  const isJackpot = !!premio?.especial;
+  const premioClass = premio?.classe;
 
   return (
     <div className={premioClass ? `draw-card ${premioClass}` : 'draw-card'} onClick={() => onOpen(draw.id)}>
       <div className="draw-number">
         <span>concurso</span>{pad4(draw.id)}
         {draw.data && <span className="draw-data">{draw.data}</span>}
-        <span style={{ color: PREMIO_COR[matches] || 'var(--muted)', fontSize: '.6rem', fontWeight: 700 }}>
+        <span style={{ color: premio?.cor || 'var(--muted)', fontSize: '.6rem', fontWeight: 700 }}>
           {matches} acerto{matches !== 1 ? 's' : ''}
         </span>
       </div>

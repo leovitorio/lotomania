@@ -698,3 +698,122 @@ select option{background:#fff;}
 .switch.on .switch-bola{ transform:translateX(16px); }
 .switch.carregando .switch-bola{ animation:switchPulso .8s ease-in-out infinite; }
 @keyframes switchPulso{ 50%{ opacity:.45; } }
+
+/* ═══════════════════════════════════════
+   MENU LATERAL — recolhe depois de escolher uma tela
+═══════════════════════════════════════ */
+.sidebar.recolhida{ width:var(--sidebar-w); }
+.sidebar.recolhida .sidebar-logo-text,
+.sidebar.recolhida .nav-label,
+.sidebar.recolhida .storage-text,
+.sidebar.recolhida .switch{ opacity:0; }
+
+/* Interruptor de notificações dentro do sininho */
+.sininho-toggle{ display:flex; align-items:center; gap:10px; cursor:pointer; font-size:.8rem; font-weight:600; color:var(--text); }
+.sininho-toggle .nav-icon{ width:auto; }
+.sininho-toggle .switch{ opacity:1; }
+
+/* ═══════════════════════════════════════
+   LOTERIA — botão do topo e escolha
+═══════════════════════════════════════ */
+.loteria-btn{
+  display:flex; align-items:center; gap:7px; height:34px; padding:0 12px; flex-shrink:0;
+  background:var(--orange-soft); color:var(--orange-dk); border:1.5px solid var(--orange);
+  border-radius:99px; cursor:pointer; font:700 .78rem 'Inter',sans-serif; margin-right:8px;
+  transition:background .15s, transform .1s;
+}
+.loteria-btn:hover{ background:var(--orange); color:#fff; }
+.loteria-btn:active{ transform:scale(.96); }
+.loteria-btn-ponto{ width:9px; height:9px; border-radius:50%; background:currentColor; }
+
+.loteria-overlay{
+  position:fixed; inset:0; z-index:3000; display:flex; align-items:center; justify-content:center;
+  padding:20px; background:rgba(20,20,20,.45); backdrop-filter:blur(4px);
+  animation:confirmFundo .2s ease;
+}
+.loteria-overlay.inicial{ background:linear-gradient(135deg,#fff7ee 0%,#fff 45%,#f9eef8 100%); backdrop-filter:none; }
+.loteria-card{
+  position:relative; width:100%; max-width:560px; background:#fff; border-radius:20px;
+  padding:30px 26px 26px; box-shadow:0 24px 60px rgba(0,0,0,.18); text-align:center;
+  animation:confirmEntrada .28s cubic-bezier(.2,.9,.3,1.2);
+}
+.loteria-card h2{ font-size:1.35rem; font-weight:800; color:var(--text); }
+.loteria-sub{ font-size:.85rem; color:var(--muted); margin:8px auto 22px; max-width:380px; line-height:1.45; }
+.loteria-fechar{
+  position:absolute; top:12px; right:12px; width:32px; height:32px; border-radius:50%;
+  border:none; background:var(--surface2); color:var(--muted); cursor:pointer; font-size:.9rem;
+}
+.loteria-fechar:hover{ background:var(--border); color:var(--text); }
+.loteria-opcoes{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.loteria-opcao{
+  position:relative; display:flex; flex-direction:column; align-items:center; gap:10px;
+  padding:22px 14px 18px; border-radius:16px; cursor:pointer; background:#fff;
+  border:2px solid var(--border); font-family:'Inter',sans-serif;
+  transition:border-color .15s, box-shadow .15s, transform .15s, background .15s;
+}
+.loteria-opcao:hover,.loteria-opcao:focus-visible{
+  border-color:var(--cor); background:var(--cor-suave); transform:translateY(-3px);
+  box-shadow:0 10px 24px rgba(0,0,0,.1); outline:none;
+}
+.loteria-opcao.atual{ border-color:var(--cor); background:var(--cor-suave); }
+.loteria-opcao-texto{ display:flex; flex-direction:column; align-items:inherit; gap:8px; }
+.loteria-opcao-nome{ font-size:1.15rem; font-weight:900; font-style:italic; letter-spacing:.03em; text-transform:uppercase; color:var(--cor); }
+.loteria-opcao-info{ display:flex; flex-direction:column; gap:3px; font-size:.72rem; color:var(--muted); }
+.loteria-opcao-atual{
+  position:absolute; top:10px; right:10px; font-size:.62rem; font-weight:700;
+  color:#fff; background:var(--cor); padding:3px 8px; border-radius:99px;
+}
+
+/* Carregando a lista (troca para uma loteria ainda sem dados no aparelho) */
+.carregando-lista{ display:flex; align-items:center; justify-content:center; gap:10px; padding:48px 0; color:var(--muted); font-size:.85rem; }
+.carregando-roda{
+  width:20px; height:20px; border-radius:50%; border:3px solid var(--orange-soft);
+  border-top-color:var(--orange); animation:girar .8s linear infinite;
+}
+@keyframes girar{ to{ transform:rotate(360deg); } }
+
+/* ═══════════════════════════════════════
+   BARRA INFERIOR (celular)
+═══════════════════════════════════════ */
+.bottom-nav{ display:none; }
+@media(max-width:768px){
+  .sidebar,.sidebar-backdrop,#menuToggle{ display:none !important; }
+  .bottom-nav{
+    display:flex; position:fixed; left:0; right:0; bottom:0; z-index:400;
+    background:rgba(255,255,255,.96); backdrop-filter:blur(10px);
+    border-top:1px solid var(--border); box-shadow:0 -4px 18px rgba(0,0,0,.06);
+    padding:4px 4px calc(4px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav-item{
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    min-height:54px; border:none; background:none; cursor:pointer; border-radius:12px;
+    color:var(--muted); font:600 .66rem 'Inter',sans-serif; -webkit-tap-highlight-color:transparent;
+    position:relative; transition:color .15s;
+  }
+  .bottom-nav-icone{
+    font-size:1.25rem; line-height:1; display:flex; align-items:center; justify-content:center;
+    width:52px; height:30px; border-radius:99px; transition:background .2s, transform .15s;
+    filter:grayscale(.85); opacity:.75;
+  }
+  .bottom-nav-item.ativo{ color:var(--orange); }
+  .bottom-nav-item.ativo .bottom-nav-icone{ background:var(--orange-soft); filter:none; opacity:1; }
+  .bottom-nav-item:last-child .bottom-nav-icone{ filter:none; opacity:1; }
+  .bottom-nav-item:active .bottom-nav-icone{ transform:scale(.9); }
+  .main{ padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  #toast{ bottom:calc(76px + env(safe-area-inset-bottom)); }
+  .loteria-btn{ padding:0 10px; margin-right:4px; }
+}
+@media(max-width:420px){
+  .loteria-btn svg{ display:none; }
+  .loteria-opcoes{ grid-template-columns:1fr; }
+  .loteria-opcao{ flex-direction:row; align-items:center; text-align:left; padding:16px; gap:16px; }
+  .loteria-opcao-texto{ align-items:flex-start; gap:4px; }
+  .loteria-opcao-info{ align-items:flex-start; }
+}
+
+/* Grade de atraso com poucos números (Lotofácil 5×5): células maiores e sem virar elipse */
+.delay-grid.grande{ gap:6px; }
+.delay-grid.grande .dg-cell{ border-radius:14px; }
+.delay-grid.grande .dg-cell.foi-sorteado{ border-radius:14px !important; border-width:3px; }
+.delay-grid.grande .dg-num{ font-size:1.35rem; }
+.delay-grid.grande .dg-delay{ font-size:.8rem; margin-top:4px; }

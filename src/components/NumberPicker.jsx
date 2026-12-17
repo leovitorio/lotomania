@@ -1,8 +1,10 @@
-import { ALL_NUMS, pad2 } from '../lib/draws.js';
+import { pad2 } from '../lib/draws.js';
+import { useLoteria } from '../lib/loteriaContext.js';
 import { showToast } from '../lib/toast.js';
 
-/** Grade 00–99 para escolher até `max` números. `selected` é um Set. */
+/** Grade com os números da loteria para escolher até `max` números. `selected` é um Set. */
 export default function NumberPicker({ selected, onChange, max }) {
+  const cfg = useLoteria();
   const toggle = n => {
     const next = new Set(selected);
     if (next.has(n)) {
@@ -15,8 +17,8 @@ export default function NumberPicker({ selected, onChange, max }) {
   };
 
   return (
-    <div className="pick-grid">
-      {ALL_NUMS.map(n => {
+    <div className="pick-grid" style={{ gridTemplateColumns: `repeat(${cfg.colunas},1fr)` }}>
+      {cfg.numeros.map(n => {
         const sel = selected.has(n);
         const disabled = !sel && selected.size >= max;
         return (

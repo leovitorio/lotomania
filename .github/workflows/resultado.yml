@@ -2,8 +2,9 @@ name: Buscar resultado e notificar
 
 on:
   schedule:
-    # Sorteios seg/qua/sex às 20h (Brasília). Confere das 21h às 2h45, a cada 30 min.
-    - cron: '15,45 0-5 * * 2,4,6'
+    # Sorteios às 20h (Brasília): Lotomania seg/qua/sex, Lotofácil seg a sáb.
+    # Confere das 21h às 2h45, a cada 30 min (horário UTC = dia seguinte).
+    - cron: '15,45 0-5 * * 0,2-6'
     # Conferência de segurança diária às 9h (Brasília)
     - cron: '0 12 * * *'
   workflow_dispatch:

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Lotomania</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png?v=2">
@@ -24,8 +24,10 @@
   #splash .b{transform-box:fill-box;transform-origin:center;animation:splashBola 1.2s ease-in-out infinite}
   #splash .b2{animation-delay:.15s}#splash .b3{animation-delay:.45s}#splash .b4{animation-delay:.3s}
   #splash .c{transform-box:fill-box;transform-origin:center;animation:splashCentro 1.2s ease-in-out infinite}
-  #splash .nome{font-family:Inter,system-ui,sans-serif;font-weight:900;font-style:italic;font-size:1.25rem;letter-spacing:.06em;color:#F7941D;text-transform:uppercase}
-  #splash .pontos span{display:inline-block;width:6px;height:6px;margin:0 3px;border-radius:50%;background:#F7941D;opacity:.25;animation:splashPonto 1s infinite}
+  #splash{--sc:#F7941D}
+  #splash circle{fill:var(--sc)}
+  #splash .nome{font-family:Inter,system-ui,sans-serif;font-weight:900;font-style:italic;font-size:1.25rem;letter-spacing:.06em;color:var(--sc);text-transform:uppercase}
+  #splash .pontos span{display:inline-block;width:6px;height:6px;margin:0 3px;border-radius:50%;background:var(--sc);opacity:.25;animation:splashPonto 1s infinite}
   #splash .pontos span:nth-child(2){animation-delay:.2s}#splash .pontos span:nth-child(3){animation-delay:.4s}
   @keyframes splashBola{0%,100%{transform:scale(1)}50%{transform:scale(.72)}}
   @keyframes splashCentro{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.9) rotate(180deg)}}
@@ -45,6 +47,17 @@
     <div class="nome">Lotomania</div>
     <div class="pontos"><span></span><span></span><span></span></div>
   </div>
+  <script>
+    // Tela de abertura na cor/nome da loteria escolhida (antes do app carregar)
+    (function () {
+      var L = { lotomania: ['Lotomania', '#F7941D'], lotofacil: ['Lotofácil', '#930089'] };
+      var id = new URLSearchParams(location.search).get('loteria');
+      try { id = L[id] ? id : localStorage.getItem('loterias:escolhida'); } catch (e) {}
+      var l = L[id], el = document.getElementById('splash');
+      if (l) { el.style.setProperty('--sc', l[1]); el.querySelector('.nome').textContent = l[0]; }
+      else el.querySelector('.nome').textContent = 'Loterias';
+    })();
+  </script>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

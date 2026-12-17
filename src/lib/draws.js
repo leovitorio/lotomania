@@ -1,29 +1,7 @@
-/* Lógica pura dos sorteios: parse, serialização, estatísticas e atraso. */
+/* Lógica pura dos sorteios: estatísticas e atraso. `cfg` = loteria (lib/loterias.js). */
 
 export const pad2 = n => String(n).padStart(2, '0');
 export const pad4 = n => String(n).padStart(4, '0');
-export const ALL_NUMS = Array.from({ length: 100 }, (_, i) => i);
-
-const LINE_RE = /^(\d+)\s*-\s*([\d,\s]+)/;
-const DATA_RE = /(\d{2}\/\d{2}\/\d{4})/;
-
-/** Lê o texto do .txt ("2940 - 01,02,... - 16/12/2026", data opcional) e devolve os sorteios válidos. */
-export function parseDraws(text) {
-  const draws = [];
-  (text || '').split('\n').forEach(line => {
-    const m = line.trim().match(LINE_RE);
-    if (!m) return;
-    const nums = m[2].split(',').map(n => n.trim()).filter(Boolean).map(Number);
-    if (nums.length !== 20) return;
-    const data = line.slice(m[0].length).match(DATA_RE)?.[1];
-    draws.push(data ? { id: parseInt(m[1]), nums, data } : { id: parseInt(m[1]), nums });
-  });
-  return draws;
-}
-
-export function serializeDraws(draws) {
-  return draws.map(d => `${d.id} - ${d.nums.map(pad2).join(',')}${d.data ? ` - ${d.data}` : ''}`).join('\n');
-}
 
 /** Ordena por concurso e anexa o Set de números (usado em buscas rápidas). */
 export function prepareDraws(draws) {
@@ -32,13 +10,13 @@ export function prepareDraws(draws) {
     .map(d => ({ ...d, _numSet: new Set(d.nums) }));
 }
 
-export function computeStats(draws) {
+export function computeStats(draws, cfg) {
   if (!draws.length) return null;
-  const freq = Array(100).fill(0);
+  const freq = Array(cfg.tamanho).fill(0);
   draws.forEach(d => d.nums.forEach(n => freq[n]++));
   const ids = draws.map(d => d.id);
-  const hot = freq.indexOf(Math.max(...freq));
-  const cold = freq.indexOf(Math.min(...freq));
+  const hot = cfg.numeros.reduce((m, n) => (freq[n] > freq[m] ? n : m));
+  const cold = cfg.numeros.reduce((m, n) => (freq[n] < freq[m] ? n : m));
   return {
     total: draws.length,
     min: Math.min(...ids),
@@ -65,7 +43,7 @@ export function filterDraws(draws, query, order) {
  * Índice com cache de atraso para uma lista de sorteios já ordenada.
  * Recriado sempre que a lista muda (substitui o invalidateCaches antigo).
  */
-export function createDrawIndex(sorted) {
+export function createDrawIndex(sorted, cfg) {
   const indexMap = new Map(sorted.map((d, i) => [d.id, i]));
   const delayCache = new Map();
 
@@ -73,15 +51,15 @@ export function createDrawIndex(sorted) {
 
   function calcDelay(draw) {
     if (delayCache.has(draw.id)) return delayCache.get(draw.id);
-    const lastSeen = Array(100).fill(null);
+    const lastSeen = Array(cfg.tamanho).fill(null);
     const drawIdx = indexOf(draw);
     const sorteados = draw._numSet || new Set(draw.nums);
 
     // Percorre apenas os concursos ANTERIORES
     for (let i = 0; i < drawIdx; i++) sorted[i].nums.forEach(n => (lastSeen[n] = i));
 
-    const result = Array(100).fill(0);
-    for (let n = 0; n < 100; n++) {
+    const result = Array(cfg.tamanho).fill(0);
+    for (const n of cfg.numeros) {
       if (sorteados.has(n)) {
         // Sorteado: atraso antes de sair
         result[n] = lastSeen[n] === null ? drawIdx : drawIdx - lastSeen[n] - 1;
@@ -118,16 +96,16 @@ export function delayColor(delay, maxDelay) {
 }
 
 /** Para cada número, quantas vezes saiu em dois sorteios seguidos. */
-export function computeConsecutivos(base) {
-  const total = Array(100).fill(0);
-  const consec = Array(100).fill(0);
+export function computeConsecutivos(base, cfg) {
+  const total = Array(cfg.tamanho).fill(0);
+  const consec = Array(cfg.tamanho).fill(0);
   for (let i = 0; i < base.length; i++) {
     base[i].nums.forEach(n => {
       total[n]++;
       if (i > 0 && (base[i - 1]._numSet || new Set(base[i - 1].nums)).has(n)) consec[n]++;
     });
   }
-  const ranking = ALL_NUMS.map(n => ({
+  const ranking = cfg.numeros.map(n => ({
     n,
     total: total[n],
     consec: consec[n],
@@ -135,6 +113,6 @@ export function computeConsecutivos(base) {
   }))
     .filter(r => r.consec > 0)
     .sort((a, b) => b.pct - a.pct || b.consec - a.consec);
-  const semRepeat = ALL_NUMS.filter(n => consec[n] === 0);
+  const semRepeat = cfg.numeros.filter(n => consec[n] === 0);
   return { ranking, semRepeat };
 }
