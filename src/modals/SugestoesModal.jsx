@@ -3,6 +3,7 @@ import Modal, { ModalHeader } from '../components/Modal.jsx';
 import { pad2 } from '../lib/draws.js';
 import { TAMANHOS, distribuicaoPares, gerarSugestoes } from '../lib/conjuntos.js';
 import { useLoteria } from '../lib/loteriaContext.js';
+import { showToast } from '../lib/toast.js';
 
 const fmt = (v, casas = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const HORIZONTES = ['10', '20', '30', ''];
@@ -21,6 +22,7 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
   const [resultado, setResultado] = useState(null);
   const [gerando, setGerando] = useState(false);
   const [selecionados, setSelecionados] = useState(() => new Set());
+  const [salvos, setSalvos] = useState(() => new Set()); // já salvos um a um (janela continua aberta)
   const [nome, setNome] = useState(`Sugestão ${new Date().toLocaleDateString('pt-BR').slice(0, 5)}`);
 
   const horizonte = parseInt(horizonteRaw);
@@ -48,6 +50,7 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
   const gerar = () => {
     setGerando(true);
     setSelecionados(new Set());
+    setSalvos(new Set());
     // deixa a tela mostrar "Gerando…" antes do cálculo
     setTimeout(() => {
       setResultado(gerarSugestoes(base, draws, cfg, { k, tamanho, pares: paresEscolhidos, quantidade: 8 }));
@@ -61,9 +64,23 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
     return n;
   });
 
+  const nomeDo = i => `${nome.trim() || 'Sugestão'} · ${i + 1}`;
+
   const salvar = () => {
-    const escolhidos = resultado.sugestoes.filter(s => selecionados.has(s.nums.join(',')));
-    onSalvar(escolhidos.map((s, i) => ({ nome: `${nome.trim() || 'Sugestão'} · ${i + 1}`, nums: s.nums })));
+    if (!resultado) { showToast('Gere as sugestões primeiro ✨'); return; }
+    const escolhidos = resultado.sugestoes
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => selecionados.has(s.nums.join(',')) && !salvos.has(s.nums.join(',')));
+    if (!escolhidos.length) { showToast('Toque nos jogos para marcar quais salvar'); return; }
+    onSalvar(escolhidos.map(({ s, i }) => ({ nome: nomeDo(i), nums: s.nums })));
+  };
+
+  const salvarUm = (e, s, i) => {
+    e.stopPropagation(); // não marca/desmarca o card
+    const id = s.nums.join(',');
+    setSalvos(v => new Set(v).add(id));
+    setSelecionados(v => { const n = new Set(v); n.delete(id); return n; });
+    onSalvar([{ nome: nomeDo(i), nums: s.nums }], { fechar: false });
   };
 
   const nuncaSaiuTxt = cfg.especiais.map(String).join(' nem ');
@@ -126,6 +143,7 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
 
         {resultado && !gerando && (
           <>
+            <div className="sug-dica">👆 Toque nos jogos para marcar vários e salve no rodapé, ou use <b>💾 Salvar este</b> em cada um.</div>
             <div className="sug-resumo">
               {resultado.pesado
                 ? '⚠️ Horizonte grande demais para conjuntos desse tamanho: usei só os números frequentes e os conjuntos que não saem juntos.'
@@ -137,8 +155,12 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
               {resultado.sugestoes.map((s, i) => {
                 const id = s.nums.join(',');
                 const sel = selecionados.has(id);
+                const salvo = salvos.has(id);
                 return (
-                  <div key={id} className={`sug-item${sel ? ' sel' : ''}`} onClick={() => alternar(id)} role="checkbox" aria-checked={sel}>
+                  <div
+                    key={id} className={`sug-item${sel ? ' sel' : ''}${salvo ? ' salvo' : ''}`}
+                    onClick={() => !salvo && alternar(id)} role="checkbox" aria-checked={sel}
+                  >
                     <div className="sug-item-cab">
                       <span className={`sug-check${sel ? ' on' : ''}`}>{sel ? '✓' : ''}</span>
                       <b>Jogo {i + 1}</b>
@@ -156,6 +178,9 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
                       Nos últimos {base.length} concursos: média de <b>{fmt(s.teste.media)}</b> acertos,
                       máximo <b>{s.teste.max}</b>, premiado <b>{s.teste.premiados}</b> vez(es).
                     </div>
+                    <button className="btn btn-ghost btn-sm sug-salvar-um" disabled={salvo} onClick={e => salvarUm(e, s, i)}>
+                      {salvo ? '✓ Salvo em Meus Jogos' : '💾 Salvar este'}
+                    </button>
                   </div>
                 );
               })}
@@ -172,7 +197,7 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
       <div className="modal-jogo-footer sug-rodape">
         <input type="text" value={nome} maxLength={30} onChange={e => setNome(e.target.value)} title="Nome dos jogos salvos" />
         <button className="btn btn-ghost" onClick={onClose}>Fechar</button>
-        <button className="btn" disabled={!selecionados.size} onClick={salvar}>
+        <button className={`btn${selecionados.size ? '' : ' btn-inativo'}`} onClick={salvar}>
           💾 Salvar {selecionados.size ? `${selecionados.size} jogo(s)` : 'selecionados'}
         </button>
       </div>

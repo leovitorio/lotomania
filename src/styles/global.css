@@ -946,3 +946,9 @@ select option{background:#fff;}
   .sug-rodape{ flex-wrap:wrap; }
   .sug-rodape input{ max-width:none; flex-basis:100%; }
 }
+.sug-dica{ font-size:.78rem; color:var(--orange-dk); background:var(--orange-soft); border-radius:10px; padding:9px 12px; margin-top:14px; }
+.sug-salvar-um{ margin-top:10px; width:100%; }
+.sug-item.salvo{ cursor:default; border-color:var(--green); background:#f3fbf6; }
+.sug-item.salvo .sug-salvar-um{ color:var(--green); border-color:var(--green); opacity:1; }
+.btn-inativo{ opacity:.55; }
+.btn:disabled{ cursor:default; }

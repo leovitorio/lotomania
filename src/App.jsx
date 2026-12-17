@@ -309,12 +309,12 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
   };
 
   /* Jogos escolhidos na janela de sugestões (vários de uma vez) */
-  const salvarSugestoes = async lista => {
+  const salvarSugestoes = async (lista, { fechar = true } = {}) => {
     const hoje = new Date().toLocaleDateString('pt-BR');
     const inicio = Date.now();
     const novos = lista.map((s, i) => ({ id: inicio + i, nome: s.nome, nums: s.nums, criadoEm: hoje }));
     setJogos(js => [...js, ...novos]);
-    setSugestoesAbertas(false);
+    if (fechar) setSugestoesAbertas(false);
     const res = await Promise.all(novos.map(j => saveJogo(cfg, j)));
     showToast(res.every(Boolean) ? `✓ ${novos.length} jogo(s) salvo(s) em Meus Jogos!` : '⚠️ Alguns jogos ficaram só neste aparelho');
   };
