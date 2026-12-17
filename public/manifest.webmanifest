@@ -1,6 +1,6 @@
 {
-  "name": "Lotomania",
-  "short_name": "Lotomania",
+  "name": "Loterias",
+  "short_name": "Loterias",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

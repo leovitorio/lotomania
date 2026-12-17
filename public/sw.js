@@ -1,5 +1,5 @@
 /* Service worker: cache do app (abre rápido e funciona offline) + notificações push. */
-const VERSAO = 'lotomania-v5';
+const VERSAO = 'lotomania-v6';
 const ESTATICOS = `${VERSAO}-estaticos`;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -48,7 +48,7 @@ self.addEventListener('push', e => {
   const icon = new URL('icons/notificacao-192.png', self.registration.scope).href; // logo colorida
   const badge = new URL('icons/badge-96.png', self.registration.scope).href;      // silhueta da barra de status
   e.waitUntil(
-    self.registration.showNotification(data.title || 'Lotomania', {
+    self.registration.showNotification(data.title || 'Loterias', {
       body: data.body || '',
       icon,
       badge,

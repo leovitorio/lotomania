@@ -1,4 +1,4 @@
-# Lotomania · Lotofácil
+# Loterias (Lotomania · Lotofácil)
 
 App de resultados, atraso e análise da **Lotomania** e da **Lotofácil** — React + Vite, dados no Supabase.
 

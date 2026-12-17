@@ -95,6 +95,6 @@ export function aplicarTema(cfg) {
   s.setProperty('--orange-dk', cfg.corEscura);
   s.setProperty('--orange-lt', cfg.corClara);
   s.setProperty('--orange-soft', cfg.corSuave);
-  document.title = cfg.nome;
+  document.title = `Loterias · ${cfg.nome}`;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cfg.cor);
 }
