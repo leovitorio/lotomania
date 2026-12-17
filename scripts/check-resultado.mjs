@@ -23,6 +23,8 @@ const arg = nome => { const i = process.argv.indexOf(nome); return i > -1 ? proc
 const LOTERIA_ARG = arg('--loteria');
 if (LOTERIA_ARG && !LOTERIAS[LOTERIA_ARG]) throw new Error(`Loteria desconhecida: ${LOTERIA_ARG}`);
 const urlApp = (cfg, extra = '') => `${APP_URL}?loteria=${cfg.id}${extra}`;
+// Título no tema da loteria ("🟣 Lotofácil · 🎱 Saiu o concurso 3856"); `loteria` escolhe ícone e banner no aparelho
+const titulo = (cfg, emoji, texto) => `${cfg.marcador} ${cfg.nome} · ${emoji} ${texto}`;
 
 const { DATABASE_URL, VAPID_PRIVATE_KEY } = process.env;
 if (!DATABASE_URL || DATABASE_URL.includes('SUA_SENHA_AQUI')) throw new Error('Defina DATABASE_URL (.env ou secret SUPABASE_DB_URL).');
@@ -68,7 +70,7 @@ async function conferirJogos(sql, cfg, draws) {
 
 function mensagemResumo(cfg, draw, semPremio) {
   const lista = semPremio.map(r => `${r.jogo.nome || 'Sem nome'}: ${r.acertos}`).join(' · ');
-  return { title: `📋 ${cfg.nome} · seus jogos no concurso ${pad4(draw.id)}`, body: `${lista} — sem prêmio desta vez` };
+  return { loteria: cfg.id, imagem: false, title: titulo(cfg, '📋', `Seus jogos no concurso ${pad4(draw.id)}`), body: `${lista} — sem prêmio desta vez` };
 }
 
 function mensagemPremio({ cfg, draw, jogo, acertos }) {
@@ -76,11 +78,11 @@ function mensagemPremio({ cfg, draw, jogo, acertos }) {
   const concurso = pad4(draw.id);
   // Prêmio máximo (Lotomania 0/20, Lotofácil 15): notificação especial (fica na tela, vibra diferente, abre com comemoração)
   if (cfg.premios[acertos]?.especial) {
-    const especial = { especial: true, url: urlApp(cfg, `&jackpot=${draw.id}`) };
-    if (acertos === 0) return { ...especial, title: `🏆 ${cfg.nome}: PRÊMIO MÁXIMO! Zero acertos!`, body: `Seu jogo "${nome}" não acertou nenhum número no concurso ${concurso} — isso também é prêmio máximo!` };
-    return { ...especial, title: `🏆 ${cfg.nome}: PRÊMIO MÁXIMO! ${acertos} acertos!`, body: `Seu jogo "${nome}" acertou os ${acertos} números no concurso ${concurso}!` };
+    const especial = { loteria: cfg.id, especial: true, url: urlApp(cfg, `&jackpot=${draw.id}`) };
+    if (acertos === 0) return { ...especial, title: titulo(cfg, '🏆', 'PRÊMIO MÁXIMO! Zero acertos!'), body: `Seu jogo "${nome}" não acertou nenhum número no concurso ${concurso} — isso também é prêmio máximo!` };
+    return { ...especial, title: titulo(cfg, '🏆', `PRÊMIO MÁXIMO! ${acertos} acertos!`), body: `Seu jogo "${nome}" acertou os ${acertos} números no concurso ${concurso}!` };
   }
-  return { url: urlApp(cfg), title: `🎉 ${cfg.nome}: ${acertos} acertos no concurso ${concurso}!`, body: `Seu jogo "${nome}" fez ${acertos} acertos e está premiado!` };
+  return { loteria: cfg.id, url: urlApp(cfg), title: titulo(cfg, '🎉', `${acertos} acertos no concurso ${concurso}!`), body: `Seu jogo "${nome}" fez ${acertos} acertos e está premiado!` };
 }
 
 /* ── Notificações ── */
@@ -141,9 +143,10 @@ async function processarLoteria(sql, cfg) {
 
   const ult = novos[novos.length - 1];
   await notificar(sql, {
+    loteria: cfg.id,
     title: novos.length > 1
-      ? `🎱 ${cfg.nome}: ${novos.length} concursos novos (até o ${pad4(ult.id)})`
-      : `🎱 ${cfg.nome}: saiu o concurso ${pad4(ult.id)}`,
+      ? titulo(cfg, '🎱', `${novos.length} concursos novos (até o ${pad4(ult.id)})`)
+      : titulo(cfg, '🎱', `Saiu o concurso ${pad4(ult.id)}`),
     body: ult.nums.slice().sort((a, b) => a - b).map(pad2).join(' '),
     url: urlApp(cfg),
     tag: `resultado-${cfg.id}-${ult.id}`,
@@ -175,8 +178,8 @@ async function enviarExemplos(sql) {
     const jogo = (nome, id) => ({ id, nome });
     const dezenas = draw.nums.slice().sort((a, b) => a - b).map(pad2).join(' ');
     todas.push(
-      { ...ex({ title: `🎱 ${cfg.nome}: saiu o concurso ${pad4(draw.id)}`, body: dezenas, url: urlApp(cfg), tag: `resultado-${cfg.id}` }), tipo: `${cfg.nome} · resultado` },
-      { ...ex({ title: `🎱 ${cfg.nome}: 3 concursos novos (até o ${pad4(draw.id)})`, body: dezenas, url: urlApp(cfg), tag: `varios-${cfg.id}` }), tipo: `${cfg.nome} · vários concursos` },
+      { ...ex({ loteria: cfg.id, title: titulo(cfg, '🎱', `Saiu o concurso ${pad4(draw.id)}`), body: dezenas, url: urlApp(cfg), tag: `resultado-${cfg.id}` }), tipo: `${cfg.nome} · resultado` },
+      { ...ex({ loteria: cfg.id, title: titulo(cfg, '🎱', `3 concursos novos (até o ${pad4(draw.id)})`), body: dezenas, url: urlApp(cfg), tag: `varios-${cfg.id}` }), tipo: `${cfg.nome} · vários concursos` },
     );
     for (const acertos of cfg.faixasPremio) {
       const p = mensagemPremio({ cfg, draw, jogo: jogo(`Jogo exemplo`, acertos), acertos });
@@ -208,7 +211,7 @@ try {
     await enviarExemplos(sql);
   } else if (TESTE && process.argv.includes('--jackpot')) {
     const cfg = LOTERIAS[LOTERIA_ARG || 'lotomania'];
-    await notificar(sql, { title: `🏆 (TESTE) ${cfg.nome}: PRÊMIO MÁXIMO!`, body: 'Assim chega o aviso de prêmio máximo. Toque para ver a comemoração.', url: urlApp(cfg, '&jackpot=teste'), tag: 'teste-jackpot', especial: true });
+    await notificar(sql, { loteria: cfg.id, title: titulo(cfg, '🏆', '(TESTE) PRÊMIO MÁXIMO!'), body: 'Assim chega o aviso de prêmio máximo. Toque para ver a comemoração.', url: urlApp(cfg, '&jackpot=teste'), tag: 'teste-jackpot', especial: true });
   } else if (TESTE) {
     await notificar(sql, { title: '🔔 Loterias', body: 'Notificações funcionando! Você será avisado quando sair resultado da Lotomania e da Lotofácil.', url: APP_URL, tag: 'teste' });
   } else {

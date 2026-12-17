@@ -1,5 +1,5 @@
 /* Service worker: cache do app (abre rápido e funciona offline) + notificações push. */
-const VERSAO = 'lotomania-v7';
+const VERSAO = 'lotomania-v8';
 const ESTATICOS = `${VERSAO}-estaticos`;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -45,16 +45,23 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch { data = { body: e.data ? e.data.text() : '' }; }
-  const icon = new URL('icons/notificacao-192.png', self.registration.scope).href; // logo colorida
-  const badge = new URL('icons/badge-96.png', self.registration.scope).href;      // silhueta da barra de status
+  const url = caminho => new URL(caminho, self.registration.scope).href;
+  // Tema da loteria: logo colorida e banner (imagem grande ao expandir) nas cores de cada uma
+  const LOTERIAS = ['lotomania', 'lotofacil'];
+  const loteria = LOTERIAS.includes(data.loteria) ? data.loteria : null;
+  const icon = url(loteria ? `icons/notificacao-${loteria}-192.png` : 'icons/notificacao-192.png');
+  const image = loteria && data.imagem !== false ? url(`icons/banner-${loteria}.jpg`) : undefined;
+  const badge = url('icons/badge-96.png'); // silhueta da barra de status (o sistema pinta de branco)
   e.waitUntil(
     self.registration.showNotification(data.title || 'Loterias', {
       body: data.body || '',
       icon,
       badge,
+      ...(image ? { image } : {}),
+      timestamp: Date.now(),
       tag: data.tag || 'lotomania',
       data: { url: data.url || './' },
-      // 0 ou 20 acertos: fica na tela até tocar e vibra num padrão próprio
+      // prêmio máximo: fica na tela até tocar e vibra num padrão próprio
       ...(data.especial
         ? { requireInteraction: true, renotify: true, vibrate: [400, 120, 400, 120, 400, 120, 900] }
         : { vibrate: [200] }),

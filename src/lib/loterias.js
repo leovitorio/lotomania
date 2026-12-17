@@ -8,6 +8,7 @@ export const LOTERIAS = {
   lotomania: {
     id: 'lotomania',
     nome: 'Lotomania',
+    marcador: '🟠', // usado no título das notificações
     cor: '#F7941D', corEscura: '#d97a10', corClara: '#ffa940', corSuave: 'rgba(247,148,29,0.10)',
     numeros: faixa(0, 99),
     colunas: 10,
@@ -34,6 +35,7 @@ export const LOTERIAS = {
   lotofacil: {
     id: 'lotofacil',
     nome: 'Lotofácil',
+    marcador: '🟣',
     cor: '#930089', corEscura: '#6f0067', corClara: '#b0279f', corSuave: 'rgba(147,0,137,0.10)',
     numeros: faixa(1, 25),
     colunas: 5,
