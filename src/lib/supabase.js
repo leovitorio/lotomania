@@ -70,3 +70,21 @@ export const saveJogo = jogo =>
   sbUpsert('lotomania_jogos', { id: jogo.id, nome: jogo.nome, numeros: jogo.nums, criado_em: jogo.criadoEm });
 
 export const removeJogo = id => sbDelete('lotomania_jogos', id);
+
+/* ── Notificações: inscrição do aparelho (só INSERT é permitido à chave anon) ── */
+export async function saveSubscription(sub) {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/push_subscriptions`, {
+      method: 'POST',
+      headers: { ...SB_HDR, Prefer: 'return=minimal' },
+      body: JSON.stringify(sub),
+    });
+    // 409 = aparelho já inscrito (endpoint repetido): está tudo certo
+    if (r.ok || r.status === 409) return true;
+    console.error('saveSubscription:', r.status, await r.text());
+    return false;
+  } catch (e) {
+    console.error('saveSubscription network:', e);
+    return false;
+  }
+}

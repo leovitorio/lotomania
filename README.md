@@ -53,3 +53,23 @@ completa, já com a senha do banco.
 2. Rode `npm run migrate`.
 
 O `.env` não é enviado ao GitHub (está no `.gitignore`).
+
+## Notificações no celular
+
+- O app é instalável (PWA). O sininho 🔔 no topo mostra os concursos novos
+  e tem o botão para ativar as notificações neste aparelho.
+- **Android:** funciona direto no Chrome.
+- **iPhone (iOS 16.4+):** primeiro Compartilhar → "Adicionar à Tela de Início",
+  depois abra pelo ícone e ative pelo sininho.
+- O robô `.github/workflows/resultado.yml` roda nas noites de sorteio, busca o
+  resultado oficial, salva no Supabase e notifica os aparelhos inscritos.
+
+Secrets necessários no GitHub: `SUPABASE_DB_URL` e `VAPID_PRIVATE_KEY`.
+
+Comandos locais (usam o `.env`):
+
+```bash
+npm run resultado -- --simular   # mostra o que faria, sem gravar
+npm run resultado                # busca, salva e notifica
+npm run notificar-teste          # envia uma notificação de teste
+```

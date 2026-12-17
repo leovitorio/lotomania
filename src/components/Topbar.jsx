@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export default function Topbar({ title, sub, onToggleMenu }) {
+export default function Topbar({ title, sub, onToggleMenu, children }) {
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
 
   useEffect(() => {
@@ -23,6 +23,7 @@ export default function Topbar({ title, sub, onToggleMenu }) {
         <div className="topbar-title">{title}</div>
         <div className="topbar-sub">{sub}</div>
       </div>
+      {children}
       <button
         onClick={toggleFullscreen}
         title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}

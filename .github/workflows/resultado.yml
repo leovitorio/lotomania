@@ -1,0 +1,32 @@
+name: Buscar resultado e notificar
+
+on:
+  schedule:
+    # Sorteios seg/qua/sex às 20h (Brasília). Confere das 21h às 2h45, a cada 30 min.
+    - cron: '15,45 0-5 * * 2,4,6'
+    # Conferência de segurança diária às 9h (Brasília)
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Só enviar notificação de teste'
+        type: boolean
+        default: false
+
+concurrency:
+  group: resultado
+
+jobs:
+  resultado:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/check-resultado.mjs ${{ inputs.teste && '--teste' || '' }}

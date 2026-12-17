@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Sidebar, { PAGES } from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import Toast from './components/Toast.jsx';
+import Sininho from './components/Sininho.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
 import SorteiosPage from './pages/SorteiosPage.jsx';
 import JogosPage from './pages/JogosPage.jsx';
@@ -228,7 +229,9 @@ export default function App() {
       />
 
       <div className="main">
-        <Topbar title={titulo} sub={sub} onToggleMenu={() => setSidebarOpen(o => !o)} />
+        <Topbar title={titulo} sub={sub} onToggleMenu={() => setSidebarOpen(o => !o)}>
+          <Sininho draws={draws} onOpenDraw={setAtrasoId} />
+        </Topbar>
 
         <SorteiosPage
           active={page === 'sorteios'}
