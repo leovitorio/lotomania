@@ -1,5 +1,5 @@
 /* Service worker: cache do app (abre rápido e funciona offline) + notificações push. */
-const VERSAO = 'lotomania-v8';
+const VERSAO = 'lotomania-v9';
 const ESTATICOS = `${VERSAO}-estaticos`;
 
 self.addEventListener('install', () => self.skipWaiting());

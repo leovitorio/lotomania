@@ -99,19 +99,23 @@ export function aplicarTema(cfg) {
   s.setProperty('--orange-soft', cfg.corSuave);
   document.title = `Loterias · ${cfg.nome}`;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cfg.cor);
-  trocarFavicon(cfg.cor);
+  trocarFavicon(cfg);
 }
 
-/** Ícone da aba na cor da loteria (logo de 4 bolas em SVG). */
-function trocarFavicon(cor) {
-  const bolas = [[8.5, 8.5, 7, 0.9], [19.5, 8.5, 7, 0.6], [8.5, 19.5, 7, 0.5], [19.5, 19.5, 7, 0.75], [14, 14, 3.5, 0.35]]
-    .map(([cx, cy, r, o]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${cor}" opacity="${o}"/>`).join('');
-  const href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">${bolas}</svg>`)}`;
-  // Os PNGs fixos (laranja) saem; fica só o SVG na cor atual
+/** Ícone da aba na cor da loteria (PNG para todos os navegadores + SVG nítido onde houver suporte). */
+function trocarFavicon(cfg) {
   document.querySelectorAll('link[rel="icon"]').forEach(l => l.remove());
-  const link = document.createElement('link');
-  link.rel = 'icon';
-  link.type = 'image/svg+xml';
-  link.href = href;
-  document.head.appendChild(link);
+  const add = (type, href, sizes) => {
+    const link = document.createElement('link');
+    link.rel = 'icon';
+    link.type = type;
+    if (sizes) link.sizes = sizes;
+    link.href = href;
+    document.head.appendChild(link);
+  };
+  add('image/png', `./icons/favicon-${cfg.id}-32.png`, '32x32');
+  add('image/png', `./icons/favicon-${cfg.id}-16.png`, '16x16');
+  const bolas = [[8.5, 8.5, 7, 0.9], [19.5, 8.5, 7, 0.6], [8.5, 19.5, 7, 0.5], [19.5, 19.5, 7, 0.75], [14, 14, 3.5, 0.35]]
+    .map(([cx, cy, r, o]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${cfg.cor}" opacity="${o}"/>`).join('');
+  add('image/svg+xml', `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">${bolas}</svg>`)}`);
 }

@@ -57,6 +57,12 @@
       if (l) {
         el.style.setProperty('--sc', l[1]); el.querySelector('.nome').textContent = l[0];
         document.querySelector('meta[name="theme-color"]').setAttribute('content', l[1]); // barras do navegador já na cor certa
+        // ícone da aba já na cor da loteria (antes do app carregar)
+        document.querySelectorAll('link[rel="icon"]').forEach(function (k) { k.remove(); });
+        [32, 16].forEach(function (t) {
+          var k = document.createElement('link'); k.rel = 'icon'; k.type = 'image/png'; k.sizes = t + 'x' + t;
+          k.href = './icons/favicon-' + id + '-' + t + '.png'; document.head.appendChild(k);
+        });
       }
       else el.querySelector('.nome').textContent = 'Loterias';
     })();
