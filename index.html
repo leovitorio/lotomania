@@ -54,7 +54,10 @@
       var id = new URLSearchParams(location.search).get('loteria');
       try { id = L[id] ? id : localStorage.getItem('loterias:escolhida'); } catch (e) {}
       var l = L[id], el = document.getElementById('splash');
-      if (l) { el.style.setProperty('--sc', l[1]); el.querySelector('.nome').textContent = l[0]; }
+      if (l) {
+        el.style.setProperty('--sc', l[1]); el.querySelector('.nome').textContent = l[0];
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', l[1]); // barras do navegador já na cor certa
+      }
       else el.querySelector('.nome').textContent = 'Loterias';
     })();
   </script>
