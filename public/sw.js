@@ -1,5 +1,5 @@
 /* Service worker: cache do app (abre rápido e funciona offline) + notificações push. */
-const VERSAO = 'lotomania-v3';
+const VERSAO = 'lotomania-v4';
 const ESTATICOS = `${VERSAO}-estaticos`;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -54,6 +54,10 @@ self.addEventListener('push', e => {
       badge,
       tag: data.tag || 'lotomania',
       data: { url: data.url || './' },
+      // 0 ou 20 acertos: fica na tela até tocar e vibra num padrão próprio
+      ...(data.especial
+        ? { requireInteraction: true, renotify: true, vibrate: [400, 120, 400, 120, 400, 120, 900] }
+        : { vibrate: [200] }),
     })
   );
 });

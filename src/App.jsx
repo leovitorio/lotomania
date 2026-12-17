@@ -89,6 +89,14 @@ export default function App() {
     const limite = new Promise(r => setTimeout(r, 10000)); // sem internet: libera após 10 s
     Promise.race([Promise.all([dados, telas]), limite]).then(() => {
       requestAnimationFrame(() => fecharSplash()); // depois do próximo desenho da tela
+      // Veio de uma notificação de 0 ou 20 acertos: comemora!
+      const url = new URL(location.href);
+      if (url.searchParams.has('jackpot')) {
+        url.searchParams.delete('jackpot');
+        history.replaceState(null, '', url);
+        setTimeout(() => import('./lib/celebracao.js').then(m => m.celebrarJackpot()), 1000);
+        showToast('🏆 Parabéns! Prêmio máximo!');
+      }
       if (!drawsRef.current.length) showToast('⚠️ Nenhum sorteio encontrado no Supabase.');
     });
   }, [sincronizar]);
