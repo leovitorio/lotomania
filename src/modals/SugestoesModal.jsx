@@ -1,12 +1,20 @@
 import { useMemo, useState } from 'react';
 import Modal, { ModalHeader } from '../components/Modal.jsx';
 import { pad2 } from '../lib/draws.js';
-import { TAMANHOS, distribuicaoPares, gerarSugestoes } from '../lib/conjuntos.js';
+import { PESOS_PADRAO, TAMANHOS, distribuicaoPares, gerarSugestoes } from '../lib/conjuntos.js';
 import { useLoteria } from '../lib/loteriaContext.js';
 import { showToast } from '../lib/toast.js';
 
 const fmt = (v, casas = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const HORIZONTES = ['10', '20', '30', ''];
+const CRITERIOS = [
+  { id: 'freq', icone: '📈', nome: 'Frequência', dica: 'números que mais saíram no horizonte' },
+  { id: 'juntos', icone: '🤝', nome: 'Saem juntos', dica: 'conjuntos que mais se repetiram' },
+  { id: 'separados', icone: '🚫', nome: 'Não saem juntos', dica: 'tira pontos de quem quase nunca sai junto' },
+  { id: 'pares', icone: '⚖️', nome: 'Pares × ímpares', dica: 'proximidade da preferência escolhida' },
+];
+const NIVEIS = [{ v: 0, rotulo: 'Ignorar' }, { v: 1, rotulo: 'Normal' }, { v: 2, rotulo: 'Forte' }];
+const corNota = n => (n >= 75 ? 'var(--green)' : n >= 45 ? '#e67e22' : 'var(--muted)');
 
 /**
  * Janela de sugestões: gera jogos que nunca saíram combinando conjuntos que saem juntos,
@@ -18,7 +26,8 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
   const [k, setK] = useState(2);
   const tamanhoPadrao = cfg.jogoMin === 1 ? cfg.jogoMax : cfg.jogoMin;
   const [tamanhoRaw, setTamanhoRaw] = useState(String(tamanhoPadrao));
-  const [pares, setPares] = useState(undefined); // undefined = padrão do histórico · null = qualquer
+  const [pares, setPares] = useState(undefined); // undefined = padrão do histórico · null = sem preferência
+  const [pesos, setPesos] = useState(PESOS_PADRAO);
   const [resultado, setResultado] = useState(null);
   const [gerando, setGerando] = useState(false);
   const [selecionados, setSelecionados] = useState(() => new Set());
@@ -53,7 +62,7 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
     setSalvos(new Set());
     // deixa a tela mostrar "Gerando…" antes do cálculo
     setTimeout(() => {
-      setResultado(gerarSugestoes(base, draws, cfg, { k, tamanho, pares: paresEscolhidos, quantidade: 8 }));
+      setResultado(gerarSugestoes(base, draws, cfg, { k, tamanho, pares: paresEscolhidos, pesos, quantidade: 8 }));
       setGerando(false);
     }, 30);
   };
@@ -124,7 +133,7 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
 
           <div className="sug-filtro sug-filtro-largo">
             <span className="conj-rotulo">
-              Pares × ímpares {opcoesPares.mesmoTamanho && <small>(% dos sorteios no horizonte)</small>}
+              Preferência de pares × ímpares {opcoesPares.mesmoTamanho && <small>(% dos sorteios no horizonte)</small>}
             </span>
             <div className="chips">
               {opcoesPares.lista.map(o => (
@@ -132,7 +141,28 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
                   {o.p}P · {tamanho - o.p}I{o.pct !== null && <small>{o.pct}%</small>}
                 </button>
               ))}
-              <button className={`chip${paresEscolhidos === null ? ' ativo' : ''}`} onClick={() => setPares(null)}>Qualquer</button>
+              <button className={`chip${paresEscolhidos === null ? ' ativo' : ''}`} onClick={() => setPares(null)}>Sem preferência</button>
+            </div>
+          </div>
+
+          <div className="sug-filtro sug-filtro-largo">
+            <span className="conj-rotulo">Peso de cada análise <small>(nenhuma exclui números: todas somam na nota)</small></span>
+            <div className="sug-pesos">
+              {CRITERIOS.map(c => (
+                <div key={c.id} className="sug-peso">
+                  <div className="sug-peso-nome"><span>{c.icone}</span><b>{c.nome}</b><small>{c.dica}</small></div>
+                  <div className="sug-peso-niveis">
+                    {NIVEIS.map(n => (
+                      <button
+                        key={n.v} className={`sug-nivel${pesos[c.id] === n.v ? ' ativo' : ''}`}
+                        onClick={() => setPesos(p => ({ ...p, [c.id]: n.v }))}
+                      >
+                        {n.rotulo}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -144,11 +174,21 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
         {resultado && !gerando && (
           <>
             <div className="sug-dica">👆 Toque nos jogos para marcar vários e salve no rodapé, ou use <b>💾 Salvar este</b> em cada um.</div>
+            <div className="sug-potencial">
+              <div className="conj-rotulo">Números com mais potencial nessas análises</div>
+              <div className="sug-potencial-lista">
+                {resultado.ranking.slice(0, cfg.colunas === 5 ? 10 : 20).map(r => (
+                  <div key={r.n} className="sug-pot" title={`Saiu ${r.freq}× no horizonte`}>
+                    <span className="conj-bola">{pad2(r.n)}</span>
+                    <small>{r.potencial}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
             <div className="sug-resumo">
-              {resultado.pesado
-                ? '⚠️ Horizonte grande demais para conjuntos desse tamanho: usei só os números frequentes e os conjuntos que não saem juntos.'
-                : <>Usando <b>{resultado.totalJuntos}</b> conjuntos que saem juntos e <b>{resultado.totalSeparados}</b> que não saem juntos.</>}
-              {resultado.descartados > 0 && <> {resultado.descartados} jogo(s) descartado(s) por já terem saído.</>}
+              {resultado.candidatos} jogos avaliados com {resultado.totalJuntos} conjuntos que saem juntos e {resultado.totalSeparados} que não saem juntos
+              {resultado.pesado && ' (horizonte grande demais para "saem juntos" com esse tamanho de conjunto)'}.
+              {resultado.descartados > 0 && <> {resultado.descartados} descartado(s) por já terem saído.</>}
             </div>
 
             <div className="sug-lista">
@@ -164,6 +204,7 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
                     <div className="sug-item-cab">
                       <span className={`sug-check${sel ? ' on' : ''}`}>{sel ? '✓' : ''}</span>
                       <b>Jogo {i + 1}</b>
+                      <span className="sug-nota" style={{ color: corNota(s.nota), borderColor: corNota(s.nota) }}>Nota {s.nota}</span>
                       <span className="sug-tag ok">✅ nunca {cfg.sorteados === s.nums.length ? 'sorteado' : `fez ${nuncaSaiuTxt} acertos`}</span>
                     </div>
                     <div className="conj-sug-bolas">
@@ -171,6 +212,7 @@ export default function SugestoesModal({ draws, onClose, onSalvar }) {
                     </div>
                     <div className="sug-tags">
                       <span className="sug-tag">🤝 {s.qJuntos} conjunto(s) que saem juntos</span>
+                      <span className="sug-tag">📈 potencial médio {Math.round(s.potMedio * 100)}</span>
                       <span className="sug-tag">🚫 {s.qSeparados} que não saem juntos</span>
                       <span className="sug-tag">⚖️ {s.pares} pares · {s.nums.length - s.pares} ímpares</span>
                     </div>

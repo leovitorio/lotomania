@@ -156,80 +156,118 @@ export function jaSaiu(nums, todos, cfg) {
   return null;
 }
 
+export const PESOS_PADRAO = { freq: 1, juntos: 1, separados: 1, pares: 1 };
+
+const normalizar = arr => {
+  const min = Math.min(...arr), max = Math.max(...arr);
+  return arr.map(v => (max > min ? (v - min) / (max - min) : 0));
+};
+
 /**
- * Gera jogos que nunca saíram, combinando os critérios:
- * - contém conjuntos de k números que mais saíram juntos no horizonte;
- * - não fecha conjuntos que deveriam ter saído juntos e quase não saíram;
- * - respeita a quantidade de pares escolhida (null = qualquer).
+ * Gera jogos que nunca saíram, pontuando números e jogos com todas as análises
+ * (nada é excluído: cada critério soma ou tira pontos conforme o peso escolhido).
+ *
+ * Potencial de cada número (0–100):
+ *   + frequência no horizonte
+ *   + participação nos conjuntos que mais saíram juntos
+ *   − participação nos conjuntos que deveriam ter saído juntos e quase não saíram
+ * Nota de cada jogo (0–100, relativa aos candidatos gerados):
+ *   potencial médio dos números + conjuntos "juntos" completos no jogo
+ *   − conjuntos "não juntos" completos + proximidade da preferência de pares × ímpares
+ *
  * @param base   concursos do horizonte analisado
- * @param todos  histórico completo (para descartar jogos que já saíram)
+ * @param todos  histórico completo (descarta jogos que já saíram)
+ * @param pares  preferência de quantidade de pares (null = sem preferência)
  */
-export function gerarSugestoes(base, todos, cfg, { k = 2, tamanho, pares = null, quantidade = 8 }) {
+export function gerarSugestoes(base, todos, cfg, { k = 2, tamanho, pares = null, pesos = PESOS_PADRAO, quantidade = 8 }) {
   const juntos = analisarConjuntos(base, cfg, k, 'juntos', 40);
   const listaJ = juntos.erro ? [] : juntos.conjuntos;
-  const listaS = analisarConjuntos(base, cfg, k, 'separados', 40).conjuntos.map(c => c.nums);
+  const listaS = analisarConjuntos(base, cfg, k, 'separados', 40).conjuntos;
+  const nums = cfg.numeros;
+
+  /* ── Potencial por número ── */
   const freq = new Array(cfg.tamanho).fill(0);
   base.forEach(d => d.nums.forEach(n => freq[n]++));
+  const maxVezes = Math.max(1, ...listaJ.map(c => c.vezes));
+  const maxFalta = Math.max(1e-9, ...listaS.map(c => c.esperado - c.vezes));
+  const jRaw = new Array(cfg.tamanho).fill(0);
+  const sRaw = new Array(cfg.tamanho).fill(0);
+  listaJ.forEach(c => c.nums.forEach(n => { jRaw[n] += c.vezes / maxVezes; }));
+  listaS.forEach(c => c.nums.forEach(n => { sRaw[n] += (c.esperado - c.vezes) / maxFalta; }));
+  const fN = normalizar(nums.map(n => freq[n]));
+  const jN = normalizar(nums.map(n => jRaw[n]));
+  const sN = normalizar(nums.map(n => sRaw[n]));
+  const bruto = nums.map((_, i) => pesos.freq * fN[i] + pesos.juntos * jN[i] - pesos.separados * sN[i]);
+  const potN = bruto.every(v => v === bruto[0]) ? nums.map(() => 0.5) : normalizar(bruto);
+  const potencial = new Array(cfg.tamanho).fill(0);
+  nums.forEach((n, i) => { potencial[n] = potN[i]; });
 
-  // Cota de pares/ímpares possível para o tamanho do jogo
-  const nPares = cfg.numeros.filter(ehPar).length;
-  const nImpares = cfg.numeros.length - nPares;
-  let cota = null;
-  if (pares !== null) {
-    const p = Math.max(tamanho - nImpares, Math.min(pares, nPares, tamanho));
-    cota = { par: p, impar: tamanho - p };
-  }
+  /* ── Preferência de pares (suave) ── */
+  const nPares = nums.filter(ehPar).length;
+  const alvo = pares === null ? null : Math.max(tamanho - (nums.length - nPares), Math.min(pares, nPares, tamanho));
+  const notaPares = p => (alvo === null ? 1 : Math.exp(-((p - alvo) ** 2) / 2));
 
-  function montar() {
-    const esc = new Set();
-    const cont = { par: 0, impar: 0 };
-    const tipo = n => (ehPar(n) ? 'par' : 'impar');
-    const cabe = novos => {
-      if (!cota) return true;
-      const p = novos.filter(ehPar).length;
-      return cont.par + p <= cota.par && cont.impar + (novos.length - p) <= cota.impar;
-    };
-    const fecha = n => listaS.some(b => b.includes(n) && b.every(x => x === n || esc.has(x)));
-    const add = n => { esc.add(n); cont[tipo(n)]++; };
-
-    // 1) Semente: conjuntos que saem juntos (parte do jogo, para variar entre sugestões)
-    const limiteSemente = Math.round(tamanho * (0.4 + Math.random() * 0.4));
-    for (const c of ordemPonderada(listaJ, c => c.vezes)) {
-      if (esc.size >= limiteSemente) break;
-      const novos = c.nums.filter(n => !esc.has(n));
-      if (!novos.length || esc.size + novos.length > tamanho || !cabe(novos)) continue;
-      if (novos.some(fecha)) continue;
-      novos.forEach(add);
+  /* ── Candidatos: sorteio ponderado pelo potencial (metade puxada para a preferência de pares) ── */
+  const peso = n => 0.08 + potencial[n] ** 1.5;
+  function montar(i) {
+    const ordem = ordemPonderada(nums, peso);
+    if (alvo === null || i % 2) return ordem.slice(0, tamanho);
+    const esc = [];
+    let p = 0, im = 0;
+    for (const n of ordem) {
+      if (esc.length >= tamanho) break;
+      if (ehPar(n) ? p < alvo : im < tamanho - alvo) { esc.push(n); ehPar(n) ? p++ : im++; }
     }
-    // 2) Completa pelos mais frequentes, sem fechar conjuntos que não saem juntos
-    const ordem = ordemPonderada(cfg.numeros, n => freq[n] + 1);
-    for (const n of ordem) { if (esc.size >= tamanho) break; if (!esc.has(n) && cabe([n]) && !fecha(n)) add(n); }
-    for (const n of ordem) { if (esc.size >= tamanho) break; if (!esc.has(n) && cabe([n])) add(n); }
-    for (const n of ordem) { if (esc.size >= tamanho) break; if (!esc.has(n)) add(n); }
-
-    const nums = [...esc].sort((a, b) => a - b);
-    const set = new Set(nums);
-    const contem = c => c.every(n => set.has(n));
-    const qJuntos = listaJ.filter(c => contem(c.nums)).length;
-    const qSeparados = listaS.filter(contem).length;
-    const somaFreq = nums.reduce((t, n) => t + freq[n], 0) / (base.length * tamanho || 1);
-    return { nums, qJuntos, qSeparados, pares: nums.filter(ehPar).length, pontos: qJuntos - 3 * qSeparados + somaFreq };
+    return esc;
   }
 
-  // Muitos candidatos; ficam os de maior pontuação que nunca saíram
   const vistos = new Map();
-  for (let i = 0; i < 300; i++) {
-    const c = montar();
-    const id = c.nums.join(',');
-    if (!vistos.has(id)) vistos.set(id, c);
+  for (let i = 0; i < 500; i++) {
+    const jogo = montar(i).sort((a, b) => a - b);
+    const id = jogo.join(',');
+    if (vistos.has(id)) continue;
+    const set = new Set(jogo);
+    const contem = c => c.nums.every(n => set.has(n));
+    vistos.set(id, {
+      nums: jogo,
+      potMedio: jogo.reduce((t, n) => t + potencial[n], 0) / jogo.length,
+      qJuntos: listaJ.filter(contem).length,
+      qSeparados: listaS.filter(contem).length,
+      pares: jogo.filter(ehPar).length,
+    });
   }
-  const ranking = [...vistos.values()].sort((a, b) => b.pontos - a.pontos);
+
+  /* ── Nota do jogo (relativa aos candidatos) ── */
+  const cands = [...vistos.values()];
+  const pm = normalizar(cands.map(c => c.potMedio));
+  const qj = normalizar(cands.map(c => c.qJuntos));
+  const qs = normalizar(cands.map(c => c.qSeparados));
+  const somaPesos = 1 + pesos.juntos + pesos.separados + pesos.pares || 1;
+  cands.forEach((c, i) => {
+    c.pontos = (pm[i] + pesos.juntos * qj[i] - pesos.separados * qs[i] + pesos.pares * notaPares(c.pares)) / somaPesos;
+  });
+  const notas = normalizar(cands.map(c => c.pontos));
+  cands.forEach((c, i) => { c.nota = Math.round(notas[i] * 100); });
+  cands.sort((a, b) => b.pontos - a.pontos);
+
+  /* ── Os melhores que nunca saíram, sem jogos quase iguais ── */
+  const parecido = Math.max(1, Math.round(tamanho * 0.07));
   const out = [];
   let descartados = 0;
-  for (const c of ranking) {
+  for (const c of cands) {
     if (out.length >= quantidade) break;
+    const set = new Set(c.nums);
+    if (out.some(o => o.nums.filter(n => set.has(n)).length > tamanho - parecido)) continue;
     if (jaSaiu(c.nums, todos, cfg)) { descartados++; continue; }
     out.push({ ...c, teste: testarJogo(c.nums, base, cfg) });
   }
-  return { sugestoes: out, descartados, totalJuntos: listaJ.length, totalSeparados: listaS.length, pesado: !!juntos.erro };
+
+  const ranking = [...nums]
+    .sort((a, b) => potencial[b] - potencial[a])
+    .map(n => ({ n, potencial: Math.round(potencial[n] * 100), freq: freq[n] }));
+
+  return {
+    sugestoes: out, ranking, descartados, candidatos: cands.length,
+    totalJuntos: listaJ.length, totalSeparados: listaS.length, pesado: !!juntos.erro,
+  };
 }

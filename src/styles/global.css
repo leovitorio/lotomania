@@ -952,3 +952,18 @@ select option{background:#fff;}
 .sug-item.salvo .sug-salvar-um{ color:var(--green); border-color:var(--green); opacity:1; }
 .btn-inativo{ opacity:.55; }
 .btn:disabled{ cursor:default; }
+
+/* Sugestões: pesos, potencial e nota */
+.sug-pesos{ display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:8px; }
+.sug-peso{ border:1px solid var(--border); border-radius:10px; padding:9px 10px; display:flex; flex-direction:column; gap:8px; }
+.sug-peso-nome{ display:grid; grid-template-columns:auto 1fr; column-gap:7px; align-items:center; }
+.sug-peso-nome b{ font-size:.8rem; }
+.sug-peso-nome small{ grid-column:2; font-size:.66rem; color:var(--muted); }
+.sug-peso-niveis{ display:grid; grid-template-columns:repeat(3,1fr); background:var(--surface2); border-radius:8px; padding:2px; }
+.sug-nivel{ border:none; background:none; border-radius:6px; padding:5px 0; font:600 .7rem 'Inter',sans-serif; color:var(--muted); cursor:pointer; }
+.sug-nivel.ativo{ background:#fff; color:var(--orange-dk); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.sug-potencial{ margin-top:14px; }
+.sug-potencial-lista{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.sug-pot{ display:flex; flex-direction:column; align-items:center; gap:2px; }
+.sug-pot small{ font:700 .6rem 'JetBrains Mono',monospace; color:var(--muted); }
+.sug-nota{ font-size:.7rem; font-weight:800; border:1.5px solid; border-radius:99px; padding:2px 8px; }
