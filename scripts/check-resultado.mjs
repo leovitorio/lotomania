@@ -6,7 +6,8 @@
      npm run resultado -- --loteria lotofacil   só uma loteria
      npm run resultado -- --simular             mostra o que faria, sem gravar nem notificar
      npm run notificar-teste                    só envia uma notificação de teste
-     node scripts/check-resultado.mjs --loteria lotofacil --conferir 3856 [--notificar] */
+     node scripts/check-resultado.mjs --loteria lotofacil --conferir 3856 [--notificar]
+     node scripts/check-resultado.mjs --exemplos [--loteria X]   um exemplo de cada notificação */
 import fs from 'node:fs';
 import postgres from 'postgres';
 import * as webpush from 'web-push';
@@ -163,6 +164,35 @@ async function notificarConferencia(sql, cfg, conferencia) {
   }
 }
 
+/** Envia um exemplo de cada notificação de cada loteria, com os textos reais do robô. */
+async function enviarExemplos(sql) {
+  const pausa = () => new Promise(r => setTimeout(r, 2500)); // dá tempo de ver cada uma
+  const ex = p => ({ ...p, title: `[Exemplo] ${p.title}`, tag: `exemplo-${p.tag}` });
+  const todas = [];
+  for (const cfg of LISTA_LOTERIAS.filter(l => !LOTERIA_ARG || l.id === LOTERIA_ARG)) {
+    const [r] = await sql`select id, numeros from ${sql(cfg.tabelaSorteios)} order by id desc limit 1`;
+    const draw = { id: r.id, nums: r.numeros };
+    const jogo = (nome, id) => ({ id, nome });
+    const dezenas = draw.nums.slice().sort((a, b) => a - b).map(pad2).join(' ');
+    todas.push(
+      { ...ex({ title: `🎱 ${cfg.nome}: saiu o concurso ${pad4(draw.id)}`, body: dezenas, url: urlApp(cfg), tag: `resultado-${cfg.id}` }), tipo: `${cfg.nome} · resultado` },
+      { ...ex({ title: `🎱 ${cfg.nome}: 3 concursos novos (até o ${pad4(draw.id)})`, body: dezenas, url: urlApp(cfg), tag: `varios-${cfg.id}` }), tipo: `${cfg.nome} · vários concursos` },
+    );
+    for (const acertos of cfg.faixasPremio) {
+      const p = mensagemPremio({ cfg, draw, jogo: jogo(`Jogo exemplo`, acertos), acertos });
+      todas.push({ ...ex({ ...p, tag: `premio-${cfg.id}-${acertos}` }), tipo: `${cfg.nome} · ${acertos} acertos${p.especial ? ' (especial)' : ''}` });
+    }
+    const semPremio = [3, 7].map((a, i) => ({ jogo: jogo(`Jogo ${i + 1}`, i), acertos: cfg.premioMinimo - a }));
+    todas.push({ ...ex({ ...mensagemResumo(cfg, draw, semPremio), url: urlApp(cfg), tag: `resumo-${cfg.id}` }), tipo: `${cfg.nome} · resumo sem prêmio` });
+  }
+  todas.push({ ...ex({ title: '🔔 Loterias', body: 'Notificações funcionando! Você será avisado quando sair resultado da Lotomania e da Lotofácil.', url: APP_URL, tag: 'teste' }), tipo: 'Geral · teste' });
+  for (const [i, { tipo, ...payload }] of todas.entries()) {
+    console.log(`${String(i + 1).padStart(2)}. ${tipo}: ${payload.title}`);
+    await notificar(sql, payload);
+    if (i < todas.length - 1) await pausa();
+  }
+}
+
 const sql = postgres(DATABASE_URL, { ssl: 'require', max: 1, onnotice: () => {} });
 try {
   const conferir = arg('--conferir');
@@ -174,6 +204,8 @@ try {
     const [c] = conferencia;
     for (const x of [...c.premios, ...c.semPremio]) console.log(`  ${cfg.premios[x.acertos] ? '🎉' : '  '} ${x.jogo.nome}: ${x.acertos} acertos`);
     if (process.argv.includes('--notificar')) await notificarConferencia(sql, cfg, conferencia);
+  } else if (process.argv.includes('--exemplos')) {
+    await enviarExemplos(sql);
   } else if (TESTE && process.argv.includes('--jackpot')) {
     const cfg = LOTERIAS[LOTERIA_ARG || 'lotomania'];
     await notificar(sql, { title: `🏆 (TESTE) ${cfg.nome}: PRÊMIO MÁXIMO!`, body: 'Assim chega o aviso de prêmio máximo. Toque para ver a comemoração.', url: urlApp(cfg, '&jackpot=teste'), tag: 'teste-jackpot', especial: true });
