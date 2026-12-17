@@ -94,7 +94,7 @@ function Consecutivos({ base }) {
   );
 }
 
-function AnaliseGeralPage({ active, draws, onSalvarSugestao }) {
+function AnaliseGeralPage({ active, draws, onAbrirSugestoes }) {
   const cfg = useLoteria();
   const [qtdRaw, setQtdRaw] = useState('');
   const qtd = parseInt(qtdRaw);
@@ -134,7 +134,7 @@ function AnaliseGeralPage({ active, draws, onSalvarSugestao }) {
           Classificação de todos os <b style={{ color: 'var(--orange)' }}>{cfg.numeros.length} números</b> da {cfg.nome} ({cfg.intervalo}) nos grupos abaixo.
         </p>
         {GRUPOS.map(g => <ClassificacaoBloco key={g.titulo} grupo={g} nums={cfg.numeros} variante="geral" />)}
-        <ConjuntosAnalise base={base} onSalvar={onSalvarSugestao} />
+        <ConjuntosAnalise base={base} onAbrirSugestoes={onAbrirSugestoes} />
         <Consecutivos base={base} />
       </div>
     </div>

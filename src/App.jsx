@@ -25,6 +25,7 @@ const AnaliseGeralPage = lazy(() => import('./pages/AnaliseGeralPage.jsx'));
 const AtrasoModal = lazy(() => import('./modals/AtrasoModal.jsx'));
 const JogoModal = lazy(() => import('./modals/JogoModal.jsx'));
 const SorteioModal = lazy(() => import('./modals/SorteioModal.jsx'));
+const SugestoesModal = lazy(() => import('./modals/SugestoesModal.jsx'));
 
 const storageOk = quando => ({ online: true, text: `Supabase · ${quando || ''}` });
 const STORAGE_OFF = { online: false, text: 'Supabase indisponível' };
@@ -88,6 +89,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
   const [jogoModal, setJogoModal] = useState(null);       // { jogo } — jogo null = novo
   const [sorteioModal, setSorteioModal] = useState(null); // { draw } — draw null = novo
   const [confirm, setConfirm] = useState(null);
+  const [sugestoesAbertas, setSugestoesAbertas] = useState(false);
 
   const sincronia = useRef(cacheInicial);  // { versao, total, draws } do último sync
   const drawsRef = useRef(draws);
@@ -135,6 +137,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
       import('./modals/AtrasoModal.jsx'),
       import('./modals/JogoModal.jsx'),
       import('./modals/SorteioModal.jsx'),
+      import('./modals/SugestoesModal.jsx'),
     ]).catch(() => {});
     const limite = new Promise(r => setTimeout(r, 10000)); // sem internet: libera após 10 s
     Promise.race([Promise.all([dados, telas]), limite]).then(() => {
@@ -175,6 +178,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
       setAtrasoId(null);
       setJogoModal(null);
       setSorteioModal(null);
+      setSugestoesAbertas(false);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -304,6 +308,17 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
     });
   };
 
+  /* Jogos escolhidos na janela de sugestões (vários de uma vez) */
+  const salvarSugestoes = async lista => {
+    const hoje = new Date().toLocaleDateString('pt-BR');
+    const inicio = Date.now();
+    const novos = lista.map((s, i) => ({ id: inicio + i, nome: s.nome, nums: s.nums, criadoEm: hoje }));
+    setJogos(js => [...js, ...novos]);
+    setSugestoesAbertas(false);
+    const res = await Promise.all(novos.map(j => saveJogo(cfg, j)));
+    showToast(res.every(Boolean) ? `✓ ${novos.length} jogo(s) salvo(s) em Meus Jogos!` : '⚠️ Alguns jogos ficaram só neste aparelho');
+  };
+
   const usarJogo = jogo => {
     navigate('sorteios');
     setJogoAtivo(jogo);
@@ -322,7 +337,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
   const onAddSorteio = useStable(() => setSorteioModal({ draw: null }));
   const onNovoJogo = useStable(() => setJogoModal({ jogo: null }));
   const onEditarJogo = useStable(jogo => setJogoModal({ jogo }));
-  const onSalvarSugestao = useStable(inicial => setJogoModal({ jogo: null, inicial }));
+  const onAbrirSugestoes = useStable(() => setSugestoesAbertas(true));
   const onExcluirJogo = useStable(excluirJogo);
   const onUsarJogo = useStable(usarJogo);
 
@@ -361,6 +376,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
           active={page === 'jogos'}
           jogos={jogos}
           onNovo={onNovoJogo}
+          onSugestoes={onAbrirSugestoes}
           onEditar={onEditarJogo}
           onExcluir={onExcluirJogo}
           onUsar={onUsarJogo}
@@ -368,7 +384,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
         {/* Análise só é montada depois da primeira visita (e mantida depois) */}
         {visitadas.has('analise-geral') && (
           <Suspense fallback={null}>
-            <AnaliseGeralPage active={page === 'analise-geral'} draws={draws} onSalvarSugestao={onSalvarSugestao} />
+            <AnaliseGeralPage active={page === 'analise-geral'} draws={draws} onAbrirSugestoes={onAbrirSugestoes} />
           </Suspense>
         )}
       </div>
@@ -393,6 +409,10 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
             onClose={() => setJogoModal(null)}
             onSave={saveJogoHandler}
           />
+        )}
+
+        {sugestoesAbertas && (
+          <SugestoesModal draws={draws} onClose={() => setSugestoesAbertas(false)} onSalvar={salvarSugestoes} />
         )}
 
         {sorteioModal && (

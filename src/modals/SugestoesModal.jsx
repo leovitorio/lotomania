@@ -1,0 +1,181 @@
+import { useMemo, useState } from 'react';
+import Modal, { ModalHeader } from '../components/Modal.jsx';
+import { pad2 } from '../lib/draws.js';
+import { TAMANHOS, distribuicaoPares, gerarSugestoes } from '../lib/conjuntos.js';
+import { useLoteria } from '../lib/loteriaContext.js';
+
+const fmt = (v, casas = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const HORIZONTES = ['10', '20', '30', ''];
+
+/**
+ * Janela de sugestões: gera jogos que nunca saíram combinando conjuntos que saem juntos,
+ * conjuntos que não saem juntos e o equilíbrio de pares/ímpares. Salva os escolhidos.
+ */
+export default function SugestoesModal({ draws, onClose, onSalvar }) {
+  const cfg = useLoteria();
+  const [horizonteRaw, setHorizonteRaw] = useState('30');
+  const [k, setK] = useState(2);
+  const tamanhoPadrao = cfg.jogoMin === 1 ? cfg.jogoMax : cfg.jogoMin;
+  const [tamanhoRaw, setTamanhoRaw] = useState(String(tamanhoPadrao));
+  const [pares, setPares] = useState(undefined); // undefined = padrão do histórico · null = qualquer
+  const [resultado, setResultado] = useState(null);
+  const [gerando, setGerando] = useState(false);
+  const [selecionados, setSelecionados] = useState(() => new Set());
+  const [nome, setNome] = useState(`Sugestão ${new Date().toLocaleDateString('pt-BR').slice(0, 5)}`);
+
+  const horizonte = parseInt(horizonteRaw);
+  const base = useMemo(() => (horizonte > 0 ? draws.slice(-horizonte) : draws), [draws, horizonte]);
+  const tamanho = Math.min(cfg.jogoMax, Math.max(cfg.jogoMin, parseInt(tamanhoRaw) || tamanhoPadrao));
+
+  /* Pares × ímpares: distribuição do horizonte e opções viáveis para o tamanho do jogo */
+  const hist = useMemo(() => distribuicaoPares(base, cfg), [base, cfg]);
+  const opcoesPares = useMemo(() => {
+    const nPares = cfg.numeros.filter(n => n % 2 === 0).length;
+    const minP = Math.max(0, tamanho - (cfg.numeros.length - nPares));
+    const maxP = Math.min(nPares, tamanho);
+    const media = base.length ? hist.reduce((t, q, p) => t + q * p, 0) / base.length / cfg.sorteados : 0.5;
+    const centro = Math.round(tamanho * media);
+    const mesmoTamanho = tamanho === cfg.sorteados;
+    const lista = [];
+    for (let p = Math.max(minP, centro - 3); p <= Math.min(maxP, centro + 3); p++) {
+      lista.push({ p, pct: mesmoTamanho && base.length ? Math.round((hist[p] / base.length) * 100) : null });
+    }
+    const maisComum = mesmoTamanho && base.length ? lista.reduce((m, o) => (o.pct > m.pct ? o : m), lista[0]).p : centro;
+    return { lista, padrao: maisComum, mesmoTamanho };
+  }, [hist, base.length, tamanho, cfg]);
+  const paresEscolhidos = pares === undefined ? opcoesPares.padrao : pares;
+
+  const gerar = () => {
+    setGerando(true);
+    setSelecionados(new Set());
+    // deixa a tela mostrar "Gerando…" antes do cálculo
+    setTimeout(() => {
+      setResultado(gerarSugestoes(base, draws, cfg, { k, tamanho, pares: paresEscolhidos, quantidade: 8 }));
+      setGerando(false);
+    }, 30);
+  };
+
+  const alternar = id => setSelecionados(s => {
+    const n = new Set(s);
+    n.has(id) ? n.delete(id) : n.add(id);
+    return n;
+  });
+
+  const salvar = () => {
+    const escolhidos = resultado.sugestoes.filter(s => selecionados.has(s.nums.join(',')));
+    onSalvar(escolhidos.map((s, i) => ({ nome: `${nome.trim() || 'Sugestão'} · ${i + 1}`, nums: s.nums })));
+  };
+
+  const nuncaSaiuTxt = cfg.especiais.map(String).join(' nem ');
+
+  return (
+    <Modal onClose={onClose} className="modal-sugestoes">
+      <ModalHeader title="Sugestões de jogos" onClose={onClose} />
+      <div className="modal-body">
+        <div className="sug-filtros">
+          <div className="sug-filtro">
+            <span className="conj-rotulo">Analisar os últimos</span>
+            <div className="chips">
+              {HORIZONTES.map(v => (
+                <button key={v || 'todos'} className={`chip${horizonteRaw === v ? ' ativo' : ''}`} onClick={() => setHorizonteRaw(v)}>
+                  {v || 'Todos'}
+                </button>
+              ))}
+              <input
+                type="number" min="1" placeholder="Outro" className="sug-input-curto"
+                value={HORIZONTES.includes(horizonteRaw) ? '' : horizonteRaw}
+                onChange={e => setHorizonteRaw(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="sug-filtro">
+            <span className="conj-rotulo">Números por conjunto</span>
+            <div className="chips">
+              {TAMANHOS.map(t => <button key={t} className={`chip${k === t ? ' ativo' : ''}`} onClick={() => setK(t)}>{t}</button>)}
+            </div>
+          </div>
+
+          <div className="sug-filtro">
+            <span className="conj-rotulo">Números por jogo</span>
+            <input
+              type="number" min={cfg.jogoMin} max={cfg.jogoMax} value={tamanhoRaw} className="sug-input-curto"
+              onChange={e => { setTamanhoRaw(e.target.value); setPares(undefined); }}
+              onBlur={() => setTamanhoRaw(String(tamanho))}
+            />
+          </div>
+
+          <div className="sug-filtro sug-filtro-largo">
+            <span className="conj-rotulo">
+              Pares × ímpares {opcoesPares.mesmoTamanho && <small>(% dos sorteios no horizonte)</small>}
+            </span>
+            <div className="chips">
+              {opcoesPares.lista.map(o => (
+                <button key={o.p} className={`chip chip-pares${paresEscolhidos === o.p ? ' ativo' : ''}`} onClick={() => setPares(o.p)}>
+                  {o.p}P · {tamanho - o.p}I{o.pct !== null && <small>{o.pct}%</small>}
+                </button>
+              ))}
+              <button className={`chip${paresEscolhidos === null ? ' ativo' : ''}`} onClick={() => setPares(null)}>Qualquer</button>
+            </div>
+          </div>
+        </div>
+
+        <button className="btn sug-gerar" onClick={gerar} disabled={gerando || !base.length}>
+          {gerando ? 'Gerando…' : resultado ? '🔄 Gerar outras' : '✨ Gerar sugestões'}
+        </button>
+
+        {resultado && !gerando && (
+          <>
+            <div className="sug-resumo">
+              {resultado.pesado
+                ? '⚠️ Horizonte grande demais para conjuntos desse tamanho: usei só os números frequentes e os conjuntos que não saem juntos.'
+                : <>Usando <b>{resultado.totalJuntos}</b> conjuntos que saem juntos e <b>{resultado.totalSeparados}</b> que não saem juntos.</>}
+              {resultado.descartados > 0 && <> {resultado.descartados} jogo(s) descartado(s) por já terem saído.</>}
+            </div>
+
+            <div className="sug-lista">
+              {resultado.sugestoes.map((s, i) => {
+                const id = s.nums.join(',');
+                const sel = selecionados.has(id);
+                return (
+                  <div key={id} className={`sug-item${sel ? ' sel' : ''}`} onClick={() => alternar(id)} role="checkbox" aria-checked={sel}>
+                    <div className="sug-item-cab">
+                      <span className={`sug-check${sel ? ' on' : ''}`}>{sel ? '✓' : ''}</span>
+                      <b>Jogo {i + 1}</b>
+                      <span className="sug-tag ok">✅ nunca {cfg.sorteados === s.nums.length ? 'sorteado' : `fez ${nuncaSaiuTxt} acertos`}</span>
+                    </div>
+                    <div className="conj-sug-bolas">
+                      {s.nums.map(n => <span key={n} className={`conj-bola${n % 2 === 0 ? ' par' : ''}`}>{pad2(n)}</span>)}
+                    </div>
+                    <div className="sug-tags">
+                      <span className="sug-tag">🤝 {s.qJuntos} conjunto(s) que saem juntos</span>
+                      <span className="sug-tag">🚫 {s.qSeparados} que não saem juntos</span>
+                      <span className="sug-tag">⚖️ {s.pares} pares · {s.nums.length - s.pares} ímpares</span>
+                    </div>
+                    <div className="conj-sug-teste">
+                      Nos últimos {base.length} concursos: média de <b>{fmt(s.teste.media)}</b> acertos,
+                      máximo <b>{s.teste.max}</b>, premiado <b>{s.teste.premiados}</b> vez(es).
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="conj-nota">
+              ⚠️ Os critérios organizam a escolha, mas cada sorteio é independente: nenhum jogo aqui tem mais chance que outro
+              de mesmo tamanho. O teste olha para trás, nos mesmos concursos usados para montar os jogos.
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="modal-jogo-footer sug-rodape">
+        <input type="text" value={nome} maxLength={30} onChange={e => setNome(e.target.value)} title="Nome dos jogos salvos" />
+        <button className="btn btn-ghost" onClick={onClose}>Fechar</button>
+        <button className="btn" disabled={!selecionados.size} onClick={salvar}>
+          💾 Salvar {selecionados.size ? `${selecionados.size} jogo(s)` : 'selecionados'}
+        </button>
+      </div>
+    </Modal>
+  );
+}

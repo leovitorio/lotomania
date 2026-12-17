@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { pad2, pad4 } from '../lib/draws.js';
-import { TAMANHOS, analisarConjuntos, sugerirJogos } from '../lib/conjuntos.js';
+import { TAMANHOS, analisarConjuntos } from '../lib/conjuntos.js';
 import { useLoteria } from '../lib/loteriaContext.js';
 
 const fmt = (v, casas = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -11,24 +11,16 @@ const CAMINHOS = [
 ];
 
 /** Análise de conjuntos de números (k a k) + sugestões de jogos pelo caminho escolhido. */
-export default function ConjuntosAnalise({ base, onSalvar }) {
+export default function ConjuntosAnalise({ base, onAbrirSugestoes }) {
   const cfg = useLoteria();
   const [k, setK] = useState(2);
   const [modo, setModo] = useState('juntos');
-  const tamanhoPadrao = cfg.jogoMin === 1 ? cfg.jogoMax : cfg.jogoMin;
-  const [tamanhoRaw, setTamanhoRaw] = useState(String(tamanhoPadrao));
-  const [sugestoes, setSugestoes] = useState(null);
   const [verTodos, setVerTodos] = useState(false);
 
   const analise = useMemo(() => analisarConjuntos(base, cfg, k, modo), [base, cfg, k, modo]);
-  useEffect(() => setSugestoes(null), [analise]);
 
-  const tamanho = Math.min(cfg.jogoMax, Math.max(cfg.jogoMin, parseInt(tamanhoRaw) || tamanhoPadrao));
   const maxVezes = analise.conjuntos[0]?.vezes || 1;
   const maxEsperado = Math.max(1, ...analise.conjuntos.map(c => c.esperado));
-  const caminho = CAMINHOS.find(c => c.id === modo);
-
-  const gerar = () => setSugestoes(sugerirJogos(base, cfg, analise, modo, tamanho));
 
   return (
     <div className="conj-card">
@@ -106,61 +98,10 @@ export default function ConjuntosAnalise({ base, onSalvar }) {
         </div>
       )}
 
-      {/* Sugestões */}
-      {!analise.erro && base.length > 0 && (
-        <div className="conj-sugestoes">
-          <div className="conj-sug-topo">
-            <div>
-              <div className="conj-sug-titulo">✨ Sugestões de jogos · {caminho.icone} {caminho.titulo}</div>
-              <div className="conj-sub">
-                {modo === 'juntos'
-                  ? 'Começa pelos conjuntos que mais saíram juntos e completa com os números mais frequentes.'
-                  : 'Prioriza os números mais frequentes, sem fechar nenhum dos conjuntos que não costumam sair juntos.'}
-              </div>
-            </div>
-            <label className="conj-tamanho">
-              Números por jogo
-              <input
-                type="number" min={cfg.jogoMin} max={cfg.jogoMax} value={tamanhoRaw}
-                onChange={e => setTamanhoRaw(e.target.value)} onBlur={() => setTamanhoRaw(String(tamanho))}
-              />
-            </label>
-            <button className="btn" onClick={gerar}>{sugestoes ? '🔄 Gerar outras' : '✨ Gerar sugestões'}</button>
-          </div>
-
-          {sugestoes && (
-            <div className="conj-sug-lista">
-              {sugestoes.map((s, i) => (
-                <div key={s.nums.join(',')} className="conj-sug">
-                  <div className="conj-sug-cab">
-                    <b>Sugestão {i + 1}</b>
-                    <span>{s.nums.length} números</span>
-                    <button
-                      className="btn btn-sm"
-                      onClick={() => onSalvar({ nome: `Conjuntos ${k} · ${caminho.titulo} ${i + 1}`, nums: s.nums })}
-                    >
-                      💾 Salvar
-                    </button>
-                  </div>
-                  <div className="conj-sug-bolas">
-                    {s.nums.map(n => <span key={n} className="conj-bola">{pad2(n)}</span>)}
-                  </div>
-                  <div className="conj-sug-teste">
-                    Nos últimos {base.length} concursos teria feito <b>{fmt(s.teste.media)}</b> acertos em média,
-                    no máximo <b>{s.teste.max}</b>, e seria premiado <b>{s.teste.premiados}</b> vez(es).
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <p className="conj-nota">
-            ⚠️ Cada sorteio é independente: conjuntos que saíram (ou não) juntos no passado não mudam a chance
-            do próximo concurso. O teste acima olha para trás, nos mesmos concursos usados para montar o jogo,
-            então tende a parecer melhor do que será no futuro.
-          </p>
-        </div>
-      )}
+      <div className="conj-abrir">
+        <span>Quer jogos que nunca saíram montados com esses critérios (e com pares × ímpares)?</span>
+        <button className="btn" onClick={onAbrirSugestoes}>✨ Abrir sugestões de jogos</button>
+      </div>
     </div>
   );
 }

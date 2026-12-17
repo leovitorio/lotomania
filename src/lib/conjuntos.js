@@ -136,50 +136,100 @@ export function testarJogo(nums, base, cfg) {
   return { media: base.length ? soma / base.length : 0, max, premiados };
 }
 
+const ehPar = n => n % 2 === 0;
+
+/** Quantos sorteios do horizonte tiveram 0, 1, 2… números pares. */
+export function distribuicaoPares(base, cfg) {
+  const hist = new Array(cfg.sorteados + 1).fill(0);
+  base.forEach(d => { hist[d.nums.filter(ehPar).length]++; });
+  return hist;
+}
+
+/** Concurso do histórico em que o jogo teria feito o prêmio máximo (ou seja, "já saiu"), se houver. */
+export function jaSaiu(nums, todos, cfg) {
+  const set = new Set(nums);
+  for (const d of todos) {
+    let a = 0;
+    for (const n of d.nums) if (set.has(n)) a++;
+    if (cfg.premios[a]?.especial) return d.id;
+  }
+  return null;
+}
+
 /**
- * Monta `quantidade` jogos de `tamanho` números seguindo o caminho escolhido:
- * - juntos: começa pelos conjuntos que mais saíram juntos e completa com os números mais frequentes;
- * - separados: escolhe pelos mais frequentes, mas nunca fecha um conjunto que "não sai junto".
+ * Gera jogos que nunca saíram, combinando os critérios:
+ * - contém conjuntos de k números que mais saíram juntos no horizonte;
+ * - não fecha conjuntos que deveriam ter saído juntos e quase não saíram;
+ * - respeita a quantidade de pares escolhida (null = qualquer).
+ * @param base   concursos do horizonte analisado
+ * @param todos  histórico completo (para descartar jogos que já saíram)
  */
-export function sugerirJogos(base, cfg, analise, modo, tamanho, quantidade = 3) {
+export function gerarSugestoes(base, todos, cfg, { k = 2, tamanho, pares = null, quantidade = 8 }) {
+  const juntos = analisarConjuntos(base, cfg, k, 'juntos', 40);
+  const listaJ = juntos.erro ? [] : juntos.conjuntos;
+  const listaS = analisarConjuntos(base, cfg, k, 'separados', 40).conjuntos.map(c => c.nums);
   const freq = new Array(cfg.tamanho).fill(0);
   base.forEach(d => d.nums.forEach(n => freq[n]++));
-  const pesoNumero = n => freq[n] + 1;
-  const sugestoes = [];
-  const vistas = new Set();
 
-  for (let tentativa = 0; sugestoes.length < quantidade && tentativa < quantidade * 6; tentativa++) {
-    const escolhidos = new Set();
-
-    if (modo === 'juntos') {
-      for (const c of ordemPonderada(analise.conjuntos, c => c.vezes)) {
-        const novos = c.nums.filter(n => !escolhidos.has(n));
-        if (escolhidos.size + novos.length <= tamanho) novos.forEach(n => escolhidos.add(n));
-        if (escolhidos.size >= tamanho) break;
-      }
-      for (const n of ordemPonderada(cfg.numeros, pesoNumero)) {
-        if (escolhidos.size >= tamanho) break;
-        escolhidos.add(n);
-      }
-    } else {
-      const bloqueios = analise.conjuntos.map(c => c.nums);
-      const fecha = n => bloqueios.some(b => b.includes(n) && b.every(x => x === n || escolhidos.has(x)));
-      const ordem = ordemPonderada(cfg.numeros, pesoNumero);
-      for (const n of ordem) {
-        if (escolhidos.size >= tamanho) break;
-        if (!fecha(n)) escolhidos.add(n);
-      }
-      for (const n of ordem) { // raro: bloqueios demais para o tamanho pedido
-        if (escolhidos.size >= tamanho) break;
-        escolhidos.add(n);
-      }
-    }
-
-    const nums = [...escolhidos].sort((a, b) => a - b);
-    const id = nums.join(',');
-    if (vistas.has(id)) continue;
-    vistas.add(id);
-    sugestoes.push({ nums, teste: testarJogo(nums, base, cfg) });
+  // Cota de pares/ímpares possível para o tamanho do jogo
+  const nPares = cfg.numeros.filter(ehPar).length;
+  const nImpares = cfg.numeros.length - nPares;
+  let cota = null;
+  if (pares !== null) {
+    const p = Math.max(tamanho - nImpares, Math.min(pares, nPares, tamanho));
+    cota = { par: p, impar: tamanho - p };
   }
-  return sugestoes;
+
+  function montar() {
+    const esc = new Set();
+    const cont = { par: 0, impar: 0 };
+    const tipo = n => (ehPar(n) ? 'par' : 'impar');
+    const cabe = novos => {
+      if (!cota) return true;
+      const p = novos.filter(ehPar).length;
+      return cont.par + p <= cota.par && cont.impar + (novos.length - p) <= cota.impar;
+    };
+    const fecha = n => listaS.some(b => b.includes(n) && b.every(x => x === n || esc.has(x)));
+    const add = n => { esc.add(n); cont[tipo(n)]++; };
+
+    // 1) Semente: conjuntos que saem juntos (parte do jogo, para variar entre sugestões)
+    const limiteSemente = Math.round(tamanho * (0.4 + Math.random() * 0.4));
+    for (const c of ordemPonderada(listaJ, c => c.vezes)) {
+      if (esc.size >= limiteSemente) break;
+      const novos = c.nums.filter(n => !esc.has(n));
+      if (!novos.length || esc.size + novos.length > tamanho || !cabe(novos)) continue;
+      if (novos.some(fecha)) continue;
+      novos.forEach(add);
+    }
+    // 2) Completa pelos mais frequentes, sem fechar conjuntos que não saem juntos
+    const ordem = ordemPonderada(cfg.numeros, n => freq[n] + 1);
+    for (const n of ordem) { if (esc.size >= tamanho) break; if (!esc.has(n) && cabe([n]) && !fecha(n)) add(n); }
+    for (const n of ordem) { if (esc.size >= tamanho) break; if (!esc.has(n) && cabe([n])) add(n); }
+    for (const n of ordem) { if (esc.size >= tamanho) break; if (!esc.has(n)) add(n); }
+
+    const nums = [...esc].sort((a, b) => a - b);
+    const set = new Set(nums);
+    const contem = c => c.every(n => set.has(n));
+    const qJuntos = listaJ.filter(c => contem(c.nums)).length;
+    const qSeparados = listaS.filter(contem).length;
+    const somaFreq = nums.reduce((t, n) => t + freq[n], 0) / (base.length * tamanho || 1);
+    return { nums, qJuntos, qSeparados, pares: nums.filter(ehPar).length, pontos: qJuntos - 3 * qSeparados + somaFreq };
+  }
+
+  // Muitos candidatos; ficam os de maior pontuação que nunca saíram
+  const vistos = new Map();
+  for (let i = 0; i < 300; i++) {
+    const c = montar();
+    const id = c.nums.join(',');
+    if (!vistos.has(id)) vistos.set(id, c);
+  }
+  const ranking = [...vistos.values()].sort((a, b) => b.pontos - a.pontos);
+  const out = [];
+  let descartados = 0;
+  for (const c of ranking) {
+    if (out.length >= quantidade) break;
+    if (jaSaiu(c.nums, todos, cfg)) { descartados++; continue; }
+    out.push({ ...c, teste: testarJogo(c.nums, base, cfg) });
+  }
+  return { sugestoes: out, descartados, totalJuntos: listaJ.length, totalSeparados: listaS.length, pesado: !!juntos.erro };
 }

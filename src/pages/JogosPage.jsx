@@ -1,12 +1,15 @@
 import { memo } from 'react';
 import { pad2 } from '../lib/draws.js';
 
-function JogosPage({ active, jogos, onNovo, onEditar, onExcluir, onUsar }) {
+function JogosPage({ active, jogos, onNovo, onSugestoes, onEditar, onExcluir, onUsar }) {
   return (
     <div className={`page${active ? ' active' : ''}`}>
       <div className="jogos-header">
         <h2>Meus Jogos</h2>
-        <button className="btn" onClick={onNovo}>＋ Novo Jogo</button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-ghost" onClick={onSugestoes}>✨ Sugestões</button>
+          <button className="btn" onClick={onNovo}>＋ Novo Jogo</button>
+        </div>
       </div>
 
       <div className="jogos-grid">
