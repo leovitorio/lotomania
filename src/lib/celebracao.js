@@ -12,7 +12,9 @@ export function celebrarJackpot(){
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
 
-  const CORES = ['#FFD700','#F7941D','#ff6b6b','#a29bfe','#55efc4','#fd79a8','#00cec9','#fdcb6e','#fff','#e17055'];
+  // cor da loteria atual (tema)
+  const TEMA = getComputedStyle(document.documentElement).getPropertyValue('--orange').trim() || '#F7941D';
+  const CORES = ['#FFD700',TEMA,'#ff6b6b','#a29bfe','#55efc4','#fd79a8','#00cec9','#fdcb6e','#fff','#e17055'];
   const TOTAL_DURATION = 4500;
   const start = performance.now();
 
@@ -70,7 +72,7 @@ export function celebrarJackpot(){
       ctx.globalAlpha = alpha*(0.5/i);
       ctx.beginPath();
       ctx.arc(x + (Math.random()-0.5)*6, y + i*10, 5-i*0.6, 0, Math.PI*2);
-      ctx.fillStyle = i%2===0?'#FFD700':'#F7941D';
+      ctx.fillStyle = i%2===0?'#FFD700':TEMA;
       ctx.fill();
     }
     ctx.restore();

@@ -334,7 +334,7 @@ select option{background:#fff;}
 .rank-bar{height:100%;border-radius:99px;}
 .rank-delay{font-family:'JetBrains Mono',monospace;font-size:.75rem;min-width:58px;text-align:right;}
 .rank-badge{font-size:.62rem;font-weight:700;padding:2px 7px;border-radius:99px;white-space:nowrap;}
-.rank-badge.saiu{background:rgba(247,148,29,.15);color:var(--orange);}
+.rank-badge.saiu{background:color-mix(in srgb, var(--orange) 15%, transparent);color:var(--orange);}
 .rank-badge.nao-saiu{background:#f0f0f0;color:var(--muted);}
 
 /* ── Ranking completo lado a lado ── */
@@ -355,7 +355,7 @@ select option{background:#fff;}
 .rank-row.saiu-bg{background:rgba(39,174,96,.16);border-color:var(--green);}
 .rank-row.selectable{cursor:pointer;}
 .rank-row.selectable:hover{border-color:var(--orange);}
-.rank-row.sel{outline:2px solid var(--orange);outline-offset:-2px;box-shadow:0 0 0 3px rgba(247,148,29,.18);}
+.rank-row.sel{outline:2px solid var(--orange);outline-offset:-2px;box-shadow:0 0 0 3px color-mix(in srgb, var(--orange) 18%, transparent);}
 .rank-status{width:11px;height:11px;border-radius:3px;flex-shrink:0;display:inline-block;}
 .rank-status.saiu{background:var(--green);}
 .rank-status.nao-saiu{background:var(--muted2);}
@@ -665,7 +665,7 @@ select option{background:#fff;}
 .confirm-btn.ok:hover{ background:var(--orange-lt); }
 .confirm-btn.perigo{ background:var(--red); color:#fff; }
 .confirm-btn.perigo:hover{ background:#d63e2f; }
-.confirm-btn:focus-visible{ outline:3px solid rgba(247,148,29,.45); outline-offset:2px; }
+.confirm-btn:focus-visible{ outline:3px solid color-mix(in srgb, var(--orange) 45%, transparent); outline-offset:2px; }
 @keyframes confirmFundo{ from{opacity:0} to{opacity:1} }
 @keyframes confirmEntrada{ from{opacity:0; transform:translateY(12px) scale(.94)} to{opacity:1; transform:none} }
 
