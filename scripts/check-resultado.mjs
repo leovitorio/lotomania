@@ -60,7 +60,7 @@ async function buscarConcurso(cfg, numero) {
 
 /* ── Conferência dos jogos cadastrados: premiados (faixas da loteria) e sem prêmio ── */
 async function conferirJogos(sql, cfg, draws) {
-  const jogos = await sql`select id, nome, numeros from ${sql(cfg.tabelaJogos)} order by id`;
+  const jogos = await sql`select id, nome, numeros from public.jogos where loteria = ${cfg.id} order by id`;
   return draws.map(d => {
     const sorteados = new Set(d.nums);
     const res = jogos.map(j => ({ cfg, draw: d, jogo: j, acertos: j.numeros.filter(n => sorteados.has(n)).length }));
@@ -111,7 +111,7 @@ async function notificar(sql, payload) {
 /** Completa os concursos que faltam de uma loteria, notifica o resultado e confere os jogos. */
 async function processarLoteria(sql, cfg) {
   console.log(`\n── ${cfg.nome} ──`);
-  const ids = new Set((await sql`select id from ${sql(cfg.tabelaSorteios)}`).map(r => r.id));
+  const ids = new Set((await sql`select id from public.sorteios where loteria = ${cfg.id}`).map(r => r.id));
   const maxId = Math.max(0, ...ids);
 
   const ultimo = await buscarConcurso(cfg);
@@ -137,8 +137,8 @@ async function processarLoteria(sql, cfg) {
     return;
   }
 
-  const linhas = novos.map(d => ({ id: d.id, numeros: d.nums, data: d.data ? d.data.split('/').reverse().join('-') : null }));
-  await sql`insert into ${sql(cfg.tabelaSorteios)} ${sql(linhas, 'id', 'numeros', 'data')} on conflict (id) do nothing`;
+  const linhas = novos.map(d => ({ loteria: cfg.id, id: d.id, numeros: d.nums, data: d.data ? d.data.split('/').reverse().join('-') : null }));
+  await sql`insert into public.sorteios ${sql(linhas, 'loteria', 'id', 'numeros', 'data')} on conflict (loteria, id) do nothing`;
   console.log(`Salvo no Supabase: ${novos.length} concurso(s) novo(s).`);
 
   const ult = novos[novos.length - 1];
@@ -173,7 +173,7 @@ async function enviarExemplos(sql) {
   const ex = p => ({ ...p, title: `[Exemplo] ${p.title}`, tag: `exemplo-${p.tag}` });
   const todas = [];
   for (const cfg of LISTA_LOTERIAS.filter(l => !LOTERIA_ARG || l.id === LOTERIA_ARG)) {
-    const [r] = await sql`select id, numeros from ${sql(cfg.tabelaSorteios)} order by id desc limit 1`;
+    const [r] = await sql`select id, numeros from public.sorteios where loteria = ${cfg.id} order by id desc limit 1`;
     const draw = { id: r.id, nums: r.numeros };
     const jogo = (nome, id) => ({ id, nome });
     const dezenas = draw.nums.slice().sort((a, b) => a - b).map(pad2).join(' ');
@@ -201,7 +201,7 @@ try {
   const conferir = arg('--conferir');
   if (conferir) {
     const cfg = LOTERIAS[LOTERIA_ARG || 'lotomania'];
-    const [r] = await sql`select id, numeros from ${sql(cfg.tabelaSorteios)} where id = ${Number(conferir)}`;
+    const [r] = await sql`select id, numeros from public.sorteios where loteria = ${cfg.id} and id = ${Number(conferir)}`;
     if (!r) throw new Error(`concurso ${conferir} não encontrado (${cfg.nome})`);
     const conferencia = await conferirJogos(sql, cfg, [{ id: r.id, nums: r.numeros }]);
     const [c] = conferencia;

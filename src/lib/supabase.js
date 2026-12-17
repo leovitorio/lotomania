@@ -38,9 +38,9 @@ export async function sbUpsert(table, body) {
   }
 }
 
-export async function sbDelete(table, id) {
+export async function sbDelete(table, filtro) {
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/${table}?id=eq.${id}`, { method: 'DELETE', headers: SB_HDR });
+    const r = await fetch(`${SB_URL}/rest/v1/${table}?${filtro}`, { method: 'DELETE', headers: SB_HDR });
     if (!r.ok) {
       console.error(`sbDelete ${table}:`, r.status, await r.text());
       return false;
@@ -54,15 +54,15 @@ export async function sbDelete(table, id) {
 
 /* ── Jogos ── */
 export async function fetchJogos(cfg) {
-  const data = await sbGet(cfg.tabelaJogos, '?order=id.asc');
+  const data = await sbGet('jogos', `?loteria=eq.${cfg.id}&order=id.asc`);
   if (!Array.isArray(data)) return null; // falhou: mantém o cache local
   return data.map(j => ({ id: j.id, nome: j.nome, nums: j.numeros, criadoEm: j.criado_em }));
 }
 
 export const saveJogo = (cfg, jogo) =>
-  sbUpsert(cfg.tabelaJogos, { id: jogo.id, nome: jogo.nome, numeros: jogo.nums, criado_em: jogo.criadoEm });
+  sbUpsert('jogos', { id: jogo.id, loteria: cfg.id, nome: jogo.nome, numeros: jogo.nums, criado_em: jogo.criadoEm });
 
-export const removeJogo = (cfg, id) => sbDelete(cfg.tabelaJogos, id);
+export const removeJogo = (cfg, id) => sbDelete('jogos', `loteria=eq.${cfg.id}&id=eq.${id}`);
 
 /** Remove a inscrição deste aparelho (função do banco que só apaga o endpoint informado). */
 export async function removeSubscription(endpoint) {
@@ -95,7 +95,7 @@ export async function saveSubscription(sub) {
 }
 
 /* ═══════════════════════════════════════
-   SORTEIOS — uma linha por concurso (tabela <loteria>_sorteios)
+   SORTEIOS — uma linha por concurso (tabela sorteios, coluna loteria)
 ═══════════════════════════════════════ */
 const PAGINA = 1000; // limite de linhas por pedido do Supabase
 
@@ -103,12 +103,14 @@ const isoParaBr = iso => (iso ? iso.split('-').reverse().join('/') : undefined);
 const brParaIso = br => (br ? br.split('/').reverse().join('-') : null);
 
 const linhaParaDraw = r => (r.data ? { id: r.id, nums: r.numeros, data: isoParaBr(r.data) } : { id: r.id, nums: r.numeros });
-const drawParaLinha = d => ({ id: d.id, numeros: d.nums, data: brParaIso(d.data) });
+const drawParaLinha = (cfg, d) => ({ loteria: cfg.id, id: d.id, numeros: d.nums, data: brParaIso(d.data) });
 
 /** { versao, total } — consulta levíssima para saber se algo mudou. */
 export async function fetchVersaoSorteios(cfg) {
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/rpc/${cfg.rpcVersao}`, { method: 'POST', headers: SB_HDR, body: '{}' });
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/sorteios_versao`, {
+      method: 'POST', headers: SB_HDR, body: JSON.stringify({ p_loteria: cfg.id }),
+    });
     return r.ok ? await r.json() : null;
   } catch {
     return null;
@@ -117,7 +119,7 @@ export async function fetchVersaoSorteios(cfg) {
 
 /** Todos os concursos (em blocos paralelos) ou só os alterados depois de `desde`. */
 export async function fetchSorteios(cfg, { total = 0, desde = null } = {}) {
-  const base = `${SB_URL}/rest/v1/${cfg.tabelaSorteios}?select=id,numeros,data&order=id`;
+  const base = `${SB_URL}/rest/v1/sorteios?select=id,numeros,data&loteria=eq.${cfg.id}&order=id`;
   const filtro = desde ? `&atualizado_em=gt.${encodeURIComponent(desde)}` : '';
   const paginas = desde ? 1 : Math.max(1, Math.ceil(total / PAGINA));
   const resps = await Promise.all(
@@ -136,10 +138,10 @@ export async function fetchSorteios(cfg, { total = 0, desde = null } = {}) {
 /** Grava (insere ou atualiza) concursos, em blocos. */
 export async function upsertSorteios(cfg, draws) {
   for (let i = 0; i < draws.length; i += 500) {
-    const r = await fetch(`${SB_URL}/rest/v1/${cfg.tabelaSorteios}`, {
+    const r = await fetch(`${SB_URL}/rest/v1/sorteios?on_conflict=loteria,id`, {
       method: 'POST',
       headers: { ...SB_HDR, Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify(draws.slice(i, i + 500).map(drawParaLinha)),
+      body: JSON.stringify(draws.slice(i, i + 500).map(d => drawParaLinha(cfg, d))),
     }).catch(() => null);
     if (!r?.ok) {
       if (r) showToast(`⚠️ Supabase erro ${r.status}`);
@@ -150,5 +152,5 @@ export async function upsertSorteios(cfg, draws) {
 }
 
 export async function deleteSorteio(cfg, id) {
-  return sbDelete(cfg.tabelaSorteios, id);
+  return sbDelete('sorteios', `loteria=eq.${cfg.id}&id=eq.${id}`);
 }

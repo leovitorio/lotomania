@@ -403,7 +403,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
 
         {jogoModal && (
           <JogoModal
-            key={jogoModal.jogo?.id ?? jogoModal.inicial?.nums.join(',') ?? 'novo'}
+            key={`jogo-${jogoModal.jogo?.id ?? jogoModal.inicial?.nums.join(',') ?? 'novo'}`}
             jogo={jogoModal.jogo}
             inicial={jogoModal.inicial}
             onClose={() => setJogoModal(null)}
@@ -417,7 +417,7 @@ function Painel({ paginaInicial, onPagina, onTrocarLoteria }) {
 
         {sorteioModal && (
           <SorteioModal
-            key={sorteioModal.draw?.id ?? 'novo'}
+            key={`sorteio-${sorteioModal.draw?.id ?? 'novo'}`}
             draw={sorteioModal.draw}
             existingIds={existingIds}
             onClose={() => setSorteioModal(null)}

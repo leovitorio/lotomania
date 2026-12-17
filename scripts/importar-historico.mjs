@@ -1,4 +1,4 @@
-// Importa o histórico completo de uma loteria para <loteria>_sorteios.
+// Importa o histórico completo de uma loteria para a tabela sorteios.
 // Uso: node scripts/importar-historico.mjs lotofacil [arquivo.json]
 // Sem arquivo, baixa de loteriascaixa-api.herokuapp.com. Não sobrescreve concursos existentes.
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ const dados = arquivo
 
 const iso = d => { const [dd, mm, aa] = String(d || '').split('/'); return aa ? `${aa}-${mm}-${dd}` : null; };
 const linhas = dados
-  .map(c => ({ id: Number(c.concurso), numeros: c.dezenas.map(Number), data: iso(c.data) }))
+  .map(c => ({ loteria: cfg.id, id: Number(c.concurso), numeros: c.dezenas.map(Number), data: iso(c.data) }))
   .filter(l => l.id > 0 && l.numeros.length === cfg.sorteados);
 
 console.log(`${cfg.nome}: ${linhas.length} concursos no arquivo`);
@@ -26,11 +26,11 @@ const sql = postgres(process.env.DATABASE_URL, { ssl: 'require', max: 1 });
 try {
   let inseridos = 0;
   for (let i = 0; i < linhas.length; i += 1000) {
-    const r = await sql`insert into ${sql(cfg.tabelaSorteios)} ${sql(linhas.slice(i, i + 1000), 'id', 'numeros', 'data')}
-                        on conflict (id) do nothing`;
+    const r = await sql`insert into public.sorteios ${sql(linhas.slice(i, i + 1000), 'loteria', 'id', 'numeros', 'data')}
+                        on conflict (loteria, id) do nothing`;
     inseridos += r.count;
   }
-  const [{ total }] = await sql`select count(*)::int as total from ${sql(cfg.tabelaSorteios)}`;
+  const [{ total }] = await sql`select count(*)::int as total from public.sorteios where loteria = ${cfg.id}`;
   console.log(`Inseridos: ${inseridos} · total na tabela: ${total}`);
 } finally {
   await sql.end();

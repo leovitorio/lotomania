@@ -7,8 +7,8 @@ App de resultados, atraso e análise da **Lotomania** e da **Lotofácil** — Re
 Tudo que muda entre as loterias (números, quantidade sorteada, faixas de prêmio, cores,
 tabelas) está em `src/lib/loterias.js`, usado pelo app e pelo robô. No primeiro acesso o
 app pergunta qual loteria acompanhar; o botão no topo (ou "Loteria" na barra inferior do
-celular) troca a qualquer momento. Cada loteria tem suas tabelas (`<loteria>_sorteios`,
-`<loteria>_jogos`) e seu cache no aparelho.
+celular) troca a qualquer momento. Os dados ficam em duas tabelas com a coluna `loteria` (`sorteios` e `jogos`);
+uma loteria nova precisa só da configuração e da importação do histórico.
 
 Importar o histórico completo de uma loteria (não sobrescreve concursos existentes):
 
@@ -18,9 +18,9 @@ npm run importar -- lotofacil
 
 ## Desempenho
 
-- Uma linha por concurso (`lotomania_sorteios`): salvar envia só o concurso alterado.
+- Uma linha por concurso (tabela `sorteios`): salvar envia só o concurso alterado.
 - O app abre instantaneamente com o cache do aparelho e sincroniza em segundo plano,
-  baixando só o que mudou (função `lotomania_sorteios_versao` + filtro por `atualizado_em`).
+  baixando só o que mudou (função `sorteios_versao(loteria)` + filtro por `atualizado_em`).
 - Gravação otimista: a tela muda na hora e desfaz se o servidor recusar.
 - Scroll infinito + `content-visibility` (cards fora da tela não são desenhados).
 - Telas pesadas carregadas sob demanda; service worker guarda os arquivos do app (abre offline).

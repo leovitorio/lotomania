@@ -18,9 +18,6 @@ export const LOTERIAS = {
     espelho: true,
     dias: 'segunda, quarta e sexta',
     api: 'lotomania',
-    tabelaSorteios: 'lotomania_sorteios',
-    tabelaJogos: 'lotomania_jogos',
-    rpcVersao: 'lotomania_sorteios_versao',
     premios: {
       0: { ...OURO, msg: n => `Incrível! Você zerou no concurso ${n} e conquistou o prêmio máximo da Lotomania! 🏆` },
       15: { cor: '#e67e22', classe: 'p15', bg: '#fff4ec', msg: () => 'Parabéns! Você acertou 15 números no último concurso e garantiu um prêmio! 🎉' },
@@ -45,9 +42,6 @@ export const LOTERIAS = {
     espelho: false,
     dias: 'segunda a sábado',
     api: 'lotofacil',
-    tabelaSorteios: 'lotofacil_sorteios',
-    tabelaJogos: 'lotofacil_jogos',
-    rpcVersao: 'lotofacil_sorteios_versao',
     premios: {
       11: { cor: '#e67e22', classe: 'p15', bg: '#fff4ec', msg: () => 'Parabéns! 11 acertos no último concurso — prêmio garantido! 🎉' },
       12: { cor: '#e91e8c', classe: 'p16', bg: '#fff0f7', msg: n => `Muito bem! 12 acertos no concurso ${n}! 💰` },
