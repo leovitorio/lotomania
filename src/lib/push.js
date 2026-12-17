@@ -22,6 +22,12 @@ export function registerServiceWorker() {
   navigator.serviceWorker.register('./sw.js').catch(e => console.error('Service worker:', e));
 }
 
+function mesmaChave(a, b) {
+  if (!a) return false;
+  const x = new Uint8Array(a);
+  return x.length === b.length && x.every((v, i) => v === b[i]);
+}
+
 function urlBase64ToUint8Array(base64) {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
   const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
@@ -39,12 +45,15 @@ export async function ativarNotificacoes() {
 export async function sincronizarInscricao() {
   try {
     const reg = await navigator.serviceWorker.ready;
-    const sub =
-      (await reg.pushManager.getSubscription()) ||
-      (await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      }));
+    const chave = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+    let sub = await reg.pushManager.getSubscription();
+
+    // Inscrição antiga feita com outra chave (ex.: outro projeto no mesmo endereço): refaz
+    if (sub && !mesmaChave(sub.options.applicationServerKey, chave)) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
     const j = sub.toJSON();
     return await saveSubscription({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
   } catch (e) {

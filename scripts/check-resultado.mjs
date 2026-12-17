@@ -59,7 +59,8 @@ async function notificar(sql, payload) {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload));
       ok++;
     } catch (e) {
-      if (e.statusCode === 404 || e.statusCode === 410) {
+      // 404/410: inscrição expirada · 401/403: inscrição feita com outra chave VAPID
+      if ([401, 403, 404, 410].includes(e.statusCode)) {
         await sql`delete from public.push_subscriptions where endpoint = ${s.endpoint}`;
         removidas++;
       } else {
@@ -67,7 +68,7 @@ async function notificar(sql, payload) {
       }
     }
   }
-  console.log(`Notificações: ${ok} enviada(s) de ${subs.length}${removidas ? `, ${removidas} inscrição(ões) expirada(s) removida(s)` : ''}.`);
+  console.log(`Notificações: ${ok} enviada(s) de ${subs.length}${removidas ? `, ${removidas} inscrição(ões) inválida(s) removida(s)` : ''}.`);
 }
 
 const sql = postgres(DATABASE_URL, { ssl: 'require', max: 1, onnotice: () => {} });
