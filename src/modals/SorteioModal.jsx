@@ -8,6 +8,8 @@ export default function SorteioModal({ draw, existingIds, onClose, onSave }) {
   const editando = !!draw;
   const [idRaw, setIdRaw] = useState(draw ? String(draw.id) : '');
   const [selected, setSelected] = useState(() => new Set(draw?.nums || []));
+  // input type=date usa AAAA-MM-DD; guardamos DD/MM/AAAA
+  const [dataIso, setDataIso] = useState(() => (draw?.data ? draw.data.split('/').reverse().join('-') : ''));
 
   const salvar = () => {
     const id = parseInt(idRaw);
@@ -17,7 +19,8 @@ export default function SorteioModal({ draw, existingIds, onClose, onSave }) {
       showToast(`⚠️ Concurso ${String(id).padStart(4, '0')} já existe.`);
       return;
     }
-    onSave({ id, nums: [...selected].sort((a, b) => a - b), editando });
+    const data = dataIso ? dataIso.split('-').reverse().join('/') : undefined;
+    onSave({ id, nums: [...selected].sort((a, b) => a - b), data, editando });
   };
 
   return (
@@ -30,6 +33,10 @@ export default function SorteioModal({ draw, existingIds, onClose, onSave }) {
             type="number" value={idRaw} placeholder="Ex: 2940" min="1" style={{ width: '100%' }}
             readOnly={editando} onChange={e => setIdRaw(e.target.value)}
           />
+        </div>
+        <div className="jogo-nome-field">
+          <label>Data do sorteio</label>
+          <input type="date" value={dataIso} onChange={e => setDataIso(e.target.value)} style={{ width: '100%' }} />
         </div>
         <div className="pick-counter">Números sorteados: <b>{selected.size}</b> / 20</div>
         <NumberPicker selected={selected} onChange={setSelected} max={20} />

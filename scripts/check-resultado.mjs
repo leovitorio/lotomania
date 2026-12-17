@@ -99,7 +99,7 @@ try {
       }
 
       if (novos.length && !SIMULAR) {
-        const todos = [...existentes, ...novos.map(({ id, nums }) => ({ id, nums }))].sort((a, b) => a.id - b.id);
+        const todos = [...existentes, ...novos.map(({ id, nums, data }) => (data ? { id, nums, data } : { id, nums }))].sort((a, b) => a.id - b.id);
         await sql`update public.lotomania_resultados set conteudo = ${serializeDraws(todos)}, atualizado_em = now() where id = 1`;
         console.log(`Salvo no Supabase: ${novos.length} concurso(s) novo(s).`);
 

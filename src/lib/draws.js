@@ -5,21 +5,24 @@ export const pad4 = n => String(n).padStart(4, '0');
 export const ALL_NUMS = Array.from({ length: 100 }, (_, i) => i);
 
 const LINE_RE = /^(\d+)\s*-\s*([\d,\s]+)/;
+const DATA_RE = /(\d{2}\/\d{2}\/\d{4})/;
 
-/** Lê o texto do .txt ("2940 - 01,02,...") e devolve os sorteios válidos (20 números). */
+/** Lê o texto do .txt ("2940 - 01,02,... - 16/12/2026", data opcional) e devolve os sorteios válidos. */
 export function parseDraws(text) {
   const draws = [];
   (text || '').split('\n').forEach(line => {
     const m = line.trim().match(LINE_RE);
     if (!m) return;
     const nums = m[2].split(',').map(n => n.trim()).filter(Boolean).map(Number);
-    if (nums.length === 20) draws.push({ id: parseInt(m[1]), nums });
+    if (nums.length !== 20) return;
+    const data = line.slice(m[0].length).match(DATA_RE)?.[1];
+    draws.push(data ? { id: parseInt(m[1]), nums, data } : { id: parseInt(m[1]), nums });
   });
   return draws;
 }
 
 export function serializeDraws(draws) {
-  return draws.map(d => `${d.id} - ${d.nums.map(pad2).join(',')}`).join('\n');
+  return draws.map(d => `${d.id} - ${d.nums.map(pad2).join(',')}${d.data ? ` - ${d.data}` : ''}`).join('\n');
 }
 
 /** Ordena por concurso e anexa o Set de números (usado em buscas rápidas). */

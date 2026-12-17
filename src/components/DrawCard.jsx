@@ -6,7 +6,7 @@ export default function DrawCard({ draw, jogoSet, onOpen }) {
   if (!jogoSet) {
     return (
       <div className="draw-card" onClick={() => onOpen(draw.id)} title="Ver atraso dos números">
-        <div className="draw-number"><span>concurso</span>{pad4(draw.id)}</div>
+        <div className="draw-number"><span>concurso</span>{pad4(draw.id)}{draw.data && <span className="draw-data">{draw.data}</span>}</div>
         <div className="balls">
           {draw.nums.map(n => <div key={n} className="ball">{pad2(n)}</div>)}
         </div>
@@ -23,6 +23,7 @@ export default function DrawCard({ draw, jogoSet, onOpen }) {
     <div className={premioClass ? `draw-card ${premioClass}` : 'draw-card'} onClick={() => onOpen(draw.id)}>
       <div className="draw-number">
         <span>concurso</span>{pad4(draw.id)}
+        {draw.data && <span className="draw-data">{draw.data}</span>}
         <span style={{ color: PREMIO_COR[matches] || 'var(--muted)', fontSize: '.6rem', fontWeight: 700 }}>
           {matches} acerto{matches !== 1 ? 's' : ''}
         </span>

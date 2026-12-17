@@ -179,7 +179,7 @@ export default function App() {
     });
   };
 
-  const saveSorteio = ({ id, nums, editando }) => {
+  const saveSorteio = ({ id, nums, data, editando }) => {
     const label = pad4(id);
     setConfirm({
       title: editando ? 'Salvar alterações' : 'Adicionar sorteio',
@@ -189,8 +189,8 @@ export default function App() {
       okLabel: 'Salvar',
       onOk: async () => {
         const list = editando
-          ? draws.map(d => (d.id === id ? { id, nums } : d))
-          : [...draws, { id, nums }];
+          ? draws.map(d => (d.id === id ? { id, nums, data } : d))
+          : [...draws, { id, nums, data }];
         const ok = await persistDraws(list, editando ? `✓ Concurso ${label} atualizado!` : `✓ Concurso ${label} adicionado!`);
         if (ok) setSorteioModal(null);
       },

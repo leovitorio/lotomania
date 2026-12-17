@@ -185,7 +185,7 @@ export default function AtrasoModal({ draw, index, onClose, onEdit, onDelete }) 
   return (
     <Modal onClose={onClose} className="modal-atraso">
       <div className="modal-header-bar">
-        <h3>Concurso <span>{pad4(draw.id)}</span></h3>
+        <h3>Concurso <span>{pad4(draw.id)}</span>{draw.data && <small style={{ fontWeight: 500, fontStyle: 'normal', opacity: 0.85, marginLeft: 10, fontSize: '.8rem' }}>{draw.data}</small>}</h3>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <button className="modal-close-btn" onClick={onEdit} title="Editar concurso">✏️</button>
           <button className="modal-close-btn" onClick={onDelete} title="Excluir concurso">🗑️</button>

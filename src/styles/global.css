@@ -121,13 +121,13 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 .btn-danger:hover{background:#fff0f0;border-color:var(--red);}
 .btn-sm{padding:5px 12px;font-size:.78rem;}
 
-input[type=text],input[type=number],select{
+input[type=text],input[type=number],input[type=date],select{
   background:var(--surface);border:1px solid var(--border);
   border-radius:var(--radius);color:var(--text);
   font-family:'Inter',sans-serif;font-size:.875rem;
   padding:8px 14px;outline:none;transition:border-color .2s;
 }
-input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--orange);}
+input[type=text]:focus,input[type=number]:focus,input[type=date]:focus,select:focus{border-color:var(--orange);}
 select option{background:#fff;}
 
 /* ═══════════════════════════════════════
@@ -599,3 +599,7 @@ select option{background:#fff;}
 .sininho-vazio{ padding:16px 14px; font-size:.78rem; color:var(--muted); }
 .sininho-rodape{ padding:10px 14px; background:var(--surface2); }
 .sininho-ok{ font-size:.75rem; color:var(--green); font-weight:600; }
+
+/* Data do sorteio no card */
+.draw-number .draw-data{ text-transform:none; letter-spacing:0; font-size:.56rem; margin-top:2px; color:var(--muted); font-weight:500; }
+.sininho-item b em{ font-style:normal; font-weight:500; color:var(--muted); }

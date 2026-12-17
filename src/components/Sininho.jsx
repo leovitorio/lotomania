@@ -82,7 +82,7 @@ export default function Sininho({ draws, onOpenDraw }) {
             <div className="sininho-lista">
               {novos.map(d => (
                 <button key={d.id} className="sininho-item" onClick={() => { fechar(); onOpenDraw(d.id); }}>
-                  <b>🎱 Saiu o concurso {pad4(d.id)}</b>
+                  <b>🎱 Saiu o concurso {pad4(d.id)}{d.data && <em> · {d.data}</em>}</b>
                   <span>{d.nums.map(pad2).join(' ')}</span>
                 </button>
               ))}
