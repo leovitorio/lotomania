@@ -46,3 +46,10 @@ por exemplo `0002_minha_mudanca.sql`.
 
 O workflow precisa do secret **`SUPABASE_DB_URL`** com a connection string
 completa, já com a senha do banco.
+
+### Rodar as migrações pelo seu computador
+
+1. Copie `.env.example` para `.env` e coloque a senha do banco.
+2. Rode `npm run migrate`.
+
+O `.env` não é enviado ao GitHub (está no `.gitignore`).
