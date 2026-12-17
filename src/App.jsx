@@ -1,91 +1,102 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Sidebar, { PAGES } from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import Toast from './components/Toast.jsx';
 import Sininho from './components/Sininho.jsx';
+import InstalarApp from './components/InstalarApp.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
 import SorteiosPage from './pages/SorteiosPage.jsx';
 import JogosPage from './pages/JogosPage.jsx';
-import AnaliseGeralPage from './pages/AnaliseGeralPage.jsx';
-import AtrasoModal from './modals/AtrasoModal.jsx';
-import JogoModal from './modals/JogoModal.jsx';
-import SorteioModal from './modals/SorteioModal.jsx';
-import { ALL_NUMS, createDrawIndex, pad4, parseDraws, prepareDraws, serializeDraws } from './lib/draws.js';
-import { fetchJogos, fetchResultados, fetchResultadosData, removeJogo, saveJogo, saveResultados } from './lib/supabase.js';
+import { ALL_NUMS, createDrawIndex, pad4, prepareDraws } from './lib/draws.js';
+import { deleteSorteio, fetchJogos, removeJogo, saveJogo, upsertSorteios } from './lib/supabase.js';
+import { gravarCacheJogos, gravarCacheSorteios, lerCacheJogos, lerCacheSorteios } from './lib/cache.js';
+import { sincronizarSorteios } from './lib/sync.js';
 import { showToast } from './lib/toast.js';
-import { celebrarJackpot } from './lib/celebracao.js';
+import { useStable } from './lib/useStable.js';
+import { fecharSplash } from './lib/splash.js';
 
-const agora = () => new Date().toLocaleString('pt-BR');
+/* Carregados só quando usados (deixa a abertura do app mais leve) */
+const AnaliseGeralPage = lazy(() => import('./pages/AnaliseGeralPage.jsx'));
+const AtrasoModal = lazy(() => import('./modals/AtrasoModal.jsx'));
+const JogoModal = lazy(() => import('./modals/JogoModal.jsx'));
+const SorteioModal = lazy(() => import('./modals/SorteioModal.jsx'));
+
 const storageOk = quando => ({ online: true, text: `Supabase · ${quando || ''}` });
 const STORAGE_OFF = { online: false, text: 'Supabase indisponível' };
+const fmtVersao = v => (v ? new Date(v).toLocaleString('pt-BR') : '');
 
 export default function App() {
-  /* ── Estado ── */
+  /* ── Estado (começa do cache local: o app abre instantaneamente) ── */
+  const cacheInicial = useMemo(lerCacheSorteios, []);
   const [page, setPage] = useState('sorteios');
+  const [visitadas, setVisitadas] = useState(() => new Set(['sorteios']));
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [draws, setDraws] = useState([]);            // sempre ordenados por concurso
-  const [jogos, setJogos] = useState([]);
-  const [storage, setStorage] = useState({ online: false, text: 'Sem dados salvos' });
-  const [jogoAtivo, setJogoAtivo] = useState(null);  // jogo comparado na tela Sorteios
+  const [draws, setDraws] = useState(() => (cacheInicial ? prepareDraws(cacheInicial.draws) : []));
+  const [jogos, setJogos] = useState(() => lerCacheJogos() || []);
+  const [storage, setStorage] = useState(() =>
+    cacheInicial ? { online: false, text: 'Dados do aparelho · conferindo…' } : { online: false, text: 'Conectando…' }
+  );
+  const [jogoAtivo, setJogoAtivo] = useState(null);       // jogo comparado na tela Sorteios
   const [atrasoId, setAtrasoId] = useState(null);
-  const [jogoModal, setJogoModal] = useState(null);  // { jogo } — jogo null = novo
+  const [jogoModal, setJogoModal] = useState(null);       // { jogo } — jogo null = novo
   const [sorteioModal, setSorteioModal] = useState(null); // { draw } — draw null = novo
   const [confirm, setConfirm] = useState(null);
-  const atualizadoEm = useRef(null); // data da versão dos resultados que está na tela
-  const qtdNaTela = useRef(0);
-  qtdNaTela.current = draws.length;
+
+  const sincronia = useRef(cacheInicial);  // { versao, total, draws } do último sync
+  const drawsRef = useRef(draws);
+  drawsRef.current = draws;
 
   const index = useMemo(() => createDrawIndex(draws), [draws]);
-  const atrasoDraw = atrasoId !== null ? draws.find(d => d.id === atrasoId) : null;
   const existingIds = useMemo(() => new Set(draws.map(d => d.id)), [draws]);
+  const atrasoDraw = useMemo(() => (atrasoId !== null ? draws.find(d => d.id === atrasoId) : null), [atrasoId, draws]);
   const clearJogo = useCallback(() => setJogoAtivo(null), []);
 
-  /* ── Carga inicial do Supabase ── */
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const js = await fetchJogos();
-      if (cancelled) return;
-      setJogos(js);
-
-      showToast('🔄 Carregando dados do Supabase...');
-      const sb = await fetchResultados();
-      if (cancelled) return;
-      if (sb && sb.length && sb[0].conteudo) {
-        atualizadoEm.current = sb[0].atualizado_em;
-        setStorage(storageOk(new Date(sb[0].atualizado_em).toLocaleString('pt-BR')));
-        setDraws(prepareDraws(parseDraws(sb[0].conteudo)));
-        showToast('✓ Dados carregados do Supabase');
-      } else {
-        setStorage(STORAGE_OFF);
-        showToast('⚠️ Nenhum dado encontrado no Supabase. Carregue o arquivo .txt.');
-      }
-    })();
-    return () => { cancelled = true; };
+  /* ── Sincronização incremental com o Supabase ── */
+  const emAndamento = useRef(null); // pedidos simultâneos esperam o mesmo sync
+  const sincronizar = useCallback(({ avisarNovos = true } = {}) => {
+    if (!emAndamento.current) emAndamento.current = executarSync(avisarNovos).finally(() => { emAndamento.current = null; });
+    return emAndamento.current;
   }, []);
+  async function executarSync(avisarNovos) {
+    try {
+      const res = await sincronizarSorteios(sincronia.current);
+      if (!res) { setStorage(STORAGE_OFF); return; }
+      setStorage(storageOk(fmtVersao(res.versao)));
+      if (!res.mudou) return;
+      const antes = drawsRef.current.length;
+      sincronia.current = res;
+      setDraws(prepareDraws(res.draws));
+      const novos = res.draws.length - antes;
+      if (avisarNovos && antes > 0 && novos > 0) showToast(`🎱 ${novos} concurso(s) novo(s) carregado(s)`);
+    } catch (e) {
+      console.error('Sincronização:', e);
+      setStorage(STORAGE_OFF);
+    }
+  }
 
-  /* ── Atualização automática: a cada 5 min e ao voltar para o app ── */
+  /* Carga inicial: a tela de abertura só sai quando dados e telas estão prontos */
   useEffect(() => {
-    let rodando = false;
-    const conferir = async () => {
-      if (rodando || document.visibilityState !== 'visible') return;
-      rodando = true;
-      try {
-        const meta = await fetchResultadosData();
-        const nova = meta?.[0]?.atualizado_em;
-        if (!nova || nova === atualizadoEm.current) return;
-        const sb = await fetchResultados();
-        if (!sb?.[0]?.conteudo) return;
-        const lista = prepareDraws(parseDraws(sb[0].conteudo));
-        atualizadoEm.current = sb[0].atualizado_em;
-        setStorage(storageOk(new Date(sb[0].atualizado_em).toLocaleString('pt-BR')));
-        const novos = lista.length - qtdNaTela.current;
-        setDraws(lista);
-        if (novos > 0) showToast(`🎱 ${novos} concurso(s) novo(s) carregado(s)`);
-      } finally {
-        rodando = false;
-      }
-    };
+    const dados = Promise.all([
+      sincronizar({ avisarNovos: true }),
+      fetchJogos().then(js => js && setJogos(js)),
+    ]);
+    const telas = Promise.all([
+      import('./pages/AnaliseGeralPage.jsx'),
+      import('./modals/AtrasoModal.jsx'),
+      import('./modals/JogoModal.jsx'),
+      import('./modals/SorteioModal.jsx'),
+    ]).catch(() => {});
+    const limite = new Promise(r => setTimeout(r, 10000)); // sem internet: libera após 10 s
+    Promise.race([Promise.all([dados, telas]), limite]).then(() => {
+      requestAnimationFrame(() => fecharSplash()); // depois do próximo desenho da tela
+      if (!drawsRef.current.length) showToast('⚠️ Nenhum sorteio encontrado no Supabase.');
+    });
+  }, [sincronizar]);
+
+  /* Atualização automática: a cada 5 min e ao voltar para o app */
+  useEffect(() => {
+
+    const conferir = () => { if (document.visibilityState === 'visible') sincronizar(); };
     const timer = setInterval(conferir, 5 * 60 * 1000);
     document.addEventListener('visibilitychange', conferir);
     window.addEventListener('focus', conferir);
@@ -94,7 +105,9 @@ export default function App() {
       document.removeEventListener('visibilitychange', conferir);
       window.removeEventListener('focus', conferir);
     };
-  }, []);
+  }, [sincronizar]);
+
+  useEffect(() => { gravarCacheJogos(jogos); }, [jogos]);
 
   /* ── Esc fecha modais ── */
   useEffect(() => {
@@ -109,57 +122,34 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKey);
   }, [confirm]);
 
-  const navigate = id => { setPage(id); setSidebarOpen(false); };
+  const navigate = useCallback(id => {
+    setPage(id);
+    setVisitadas(v => (v.has(id) ? v : new Set(v).add(id)));
+    setSidebarOpen(false);
+  }, []);
 
-  /* ── Arquivo .txt: primeiro carregamento ── */
-  const loadFile = async file => {
-    const text = await file.text();
-    const parsed = parseDraws(text);
-    if (!parsed.length) { alert('Nenhum resultado encontrado.'); return; }
-    setDraws(prepareDraws(parsed));
-
-    showToast('🔄 Salvando no Supabase...');
-    const ok = await saveResultados(text);
-    setStorage(ok ? storageOk(agora()) : STORAGE_OFF);
-    showToast(ok ? '✓ Dados salvos no Supabase!' : '⚠️ Erro ao salvar no Supabase.');
-  };
-
-  /* ── Arquivo .txt: atualizar (merge só dos concursos novos) ── */
-  const updateFile = async file => {
-    showToast('🔄 Verificando sorteios existentes no Supabase...');
-    const novos = parseDraws(await file.text());
-    if (!novos.length) { showToast('⚠️ Nenhum sorteio válido no arquivo.'); return; }
-
-    const sb = await fetchResultados();
-    if (!sb || !sb.length) { showToast('⚠️ Supabase indisponível. Tente novamente.'); return; }
-
-    const existentes = parseDraws(sb[0].conteudo);
-    const ids = new Set(existentes.map(d => d.id));
-    const soNovos = novos.filter(d => !ids.has(d.id));
-    if (!soNovos.length) { showToast('✓ Nenhum sorteio novo — Supabase já está atualizado!'); return; }
-
-    const merge = [...existentes, ...soNovos].sort((a, b) => a.id - b.id);
-    const ok = await saveResultados(serializeDraws(merge));
-    if (!ok) { showToast('⚠️ Erro ao salvar no Supabase.'); return; }
-
-    setDraws(prepareDraws(merge));
-    setStorage(storageOk(agora()));
-    showToast(`✓ ${soNovos.length} sorteio(s) novo(s) — total: ${merge.length} — Supabase atualizado!`);
-  };
-
-  /* ── Salva a lista completa de sorteios e atualiza o estado ── */
-  const persistDraws = async (list, successMsg) => {
-    const sorted = [...list].sort((a, b) => a.id - b.id);
-    showToast('🔄 Salvando no Supabase...');
-    const ok = await saveResultados(serializeDraws(sorted));
-    if (!ok) { showToast('⚠️ Erro ao salvar no Supabase.'); return false; }
-    setDraws(prepareDraws(sorted));
-    setStorage(storageOk(agora()));
-    if (successMsg) showToast(successMsg);
+  /* ── Gravação otimista: a tela muda na hora; se o servidor falhar, desfaz ── */
+  const salvarSorteios = async ({ lista, gravar = [], excluir = [], msg }) => {
+    const anterior = drawsRef.current;
+    setDraws(prepareDraws(lista));
+    showToast('🔄 Salvando…');
+    let ok = gravar.length ? await upsertSorteios(gravar) : true;
+    for (const id of excluir) ok = ok && (await deleteSorteio(id));
+    if (!ok) {
+      setDraws(anterior);
+      showToast('⚠️ Erro ao salvar no Supabase. Alteração desfeita.');
+      return false;
+    }
+    // O app já conhece o novo estado: a sincronização só baixa o que for diferente
+    const plano = prepareDraws(lista).map(({ _numSet, ...d }) => d);
+    sincronia.current = { versao: sincronia.current?.versao ?? null, total: plano.length, draws: plano };
+    gravarCacheSorteios(sincronia.current);
+    showToast(msg);
+    sincronizar({ avisarNovos: false });
     return true;
   };
 
-  /* ── Sorteio: editar / excluir / adicionar ── */
+  /* ── Sorteio: excluir / adicionar / editar ── */
   const deleteDraw = draw => {
     const label = pad4(draw.id);
     setConfirm({
@@ -172,9 +162,13 @@ export default function App() {
       ),
       okLabel: 'Excluir',
       danger: true,
-      onOk: async () => {
-        const ok = await persistDraws(draws.filter(x => x.id !== draw.id), `✓ Concurso ${label} excluído.`);
-        if (ok) setAtrasoId(null);
+      onOk: () => {
+        setAtrasoId(null);
+        salvarSorteios({
+          lista: drawsRef.current.filter(x => x.id !== draw.id),
+          excluir: [draw.id],
+          msg: `✓ Concurso ${label} excluído.`,
+        });
       },
     });
   };
@@ -187,22 +181,24 @@ export default function App() {
         ? <>Salvar as alterações do concurso <b>{label}</b>?</>
         : <>Adicionar o concurso <b>{label}</b> com os 20 números selecionados?</>,
       okLabel: 'Salvar',
-      onOk: async () => {
-        const list = editando
-          ? draws.map(d => (d.id === id ? { id, nums, data } : d))
-          : [...draws, { id, nums, data }];
-        const ok = await persistDraws(list, editando ? `✓ Concurso ${label} atualizado!` : `✓ Concurso ${label} adicionado!`);
-        if (ok) setSorteioModal(null);
+      onOk: () => {
+        const novo = { id, nums, data };
+        const atuais = drawsRef.current;
+        setSorteioModal(null);
+        salvarSorteios({
+          lista: editando ? atuais.map(d => (d.id === id ? novo : d)) : [...atuais, novo],
+          gravar: [novo],
+          msg: editando ? `✓ Concurso ${label} atualizado!` : `✓ Concurso ${label} adicionado!`,
+        });
       },
     });
   };
 
-  /* ── Jogos ── */
+  /* ── Jogos (também otimista) ── */
   const saveJogoHandler = async ({ nome, selected, modo }) => {
     const editing = jogoModal?.jogo;
     const nums = [...selected].sort((a, b) => a - b);
     const hoje = new Date().toLocaleDateString('pt-BR');
-    const espelhoNums = ALL_NUMS.filter(n => !selected.has(n));
     const paraSalvar = [];
     let next;
 
@@ -216,7 +212,7 @@ export default function App() {
       paraSalvar.push(novo);
     }
     if (modo === 'espelho') {
-      const espelho = { id: Date.now() + 1, nome: `${nome} (Espelho)`, nums: espelhoNums, criadoEm: hoje };
+      const espelho = { id: Date.now() + 1, nome: `${nome} (Espelho)`, nums: ALL_NUMS.filter(n => !selected.has(n)), criadoEm: hoje };
       next = [...next, espelho];
       paraSalvar.push(espelho);
     }
@@ -227,7 +223,7 @@ export default function App() {
     const resultados = await Promise.all(paraSalvar.map(saveJogo));
     const acao = editing ? 'atualizado' : 'salvo';
     const extra = modo === 'espelho' ? ' + espelho' : '';
-    showToast(resultados.every(Boolean) ? `✓ Jogo ${acao}${extra} no Supabase!` : `✓ Jogo ${acao}${extra} (local)`);
+    showToast(resultados.every(Boolean) ? `✓ Jogo ${acao}${extra} no Supabase!` : `⚠️ Jogo ${acao}${extra} só neste aparelho`);
   };
 
   const excluirJogo = async jogo => {
@@ -244,10 +240,19 @@ export default function App() {
     if (recente) {
       const set = new Set(jogo.nums);
       const acertos = recente.nums.filter(n => set.has(n)).length;
-      if (acertos === 0 || acertos === 20) setTimeout(celebrarJackpot, 300);
+      if (acertos === 0 || acertos === 20) {
+        setTimeout(() => import('./lib/celebracao.js').then(m => m.celebrarJackpot()), 300);
+      }
     }
     showToast(`✓ Jogo "${jogo.nome}" aplicado nos sorteios`);
   };
+
+  /* Funções estáveis para as telas memorizadas */
+  const onAddSorteio = useStable(() => setSorteioModal({ draw: null }));
+  const onNovoJogo = useStable(() => setJogoModal({ jogo: null }));
+  const onEditarJogo = useStable(jogo => setJogoModal({ jogo }));
+  const onExcluirJogo = useStable(excluirJogo);
+  const onUsarJogo = useStable(usarJogo);
 
   /* ── Topbar ── */
   const titulo = PAGES.find(p => p.id === page).label;
@@ -266,6 +271,7 @@ export default function App() {
 
       <div className="main">
         <Topbar title={titulo} sub={sub} onToggleMenu={() => setSidebarOpen(o => !o)}>
+          <InstalarApp />
           <Sininho draws={draws} onOpenDraw={setAtrasoId} />
         </Topbar>
 
@@ -275,50 +281,55 @@ export default function App() {
           jogoAtivo={jogoAtivo}
           onClearJogo={clearJogo}
           onOpenDraw={setAtrasoId}
-          onAddSorteio={() => setSorteioModal({ draw: null })}
-          onLoadFile={loadFile}
-          onUpdateFile={updateFile}
+          onAddSorteio={onAddSorteio}
         />
         <JogosPage
           active={page === 'jogos'}
           jogos={jogos}
-          onNovo={() => setJogoModal({ jogo: null })}
-          onEditar={jogo => setJogoModal({ jogo })}
-          onExcluir={excluirJogo}
-          onUsar={usarJogo}
+          onNovo={onNovoJogo}
+          onEditar={onEditarJogo}
+          onExcluir={onExcluirJogo}
+          onUsar={onUsarJogo}
         />
-        <AnaliseGeralPage active={page === 'analise-geral'} draws={draws} />
+        {/* Análise só é montada depois da primeira visita (e mantida depois) */}
+        {visitadas.has('analise-geral') && (
+          <Suspense fallback={null}>
+            <AnaliseGeralPage active={page === 'analise-geral'} draws={draws} />
+          </Suspense>
+        )}
       </div>
 
-      {atrasoDraw && (
-        <AtrasoModal
-          key={atrasoDraw.id}
-          draw={atrasoDraw}
-          index={index}
-          onClose={() => setAtrasoId(null)}
-          onEdit={() => { setAtrasoId(null); setSorteioModal({ draw: atrasoDraw }); }}
-          onDelete={() => deleteDraw(atrasoDraw)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {atrasoDraw && (
+          <AtrasoModal
+            key={atrasoDraw.id}
+            draw={atrasoDraw}
+            index={index}
+            onClose={() => setAtrasoId(null)}
+            onEdit={() => { setAtrasoId(null); setSorteioModal({ draw: atrasoDraw }); }}
+            onDelete={() => deleteDraw(atrasoDraw)}
+          />
+        )}
 
-      {jogoModal && (
-        <JogoModal
-          key={jogoModal.jogo?.id ?? 'novo'}
-          jogo={jogoModal.jogo}
-          onClose={() => setJogoModal(null)}
-          onSave={saveJogoHandler}
-        />
-      )}
+        {jogoModal && (
+          <JogoModal
+            key={jogoModal.jogo?.id ?? 'novo'}
+            jogo={jogoModal.jogo}
+            onClose={() => setJogoModal(null)}
+            onSave={saveJogoHandler}
+          />
+        )}
 
-      {sorteioModal && (
-        <SorteioModal
-          key={sorteioModal.draw?.id ?? 'novo'}
-          draw={sorteioModal.draw}
-          existingIds={existingIds}
-          onClose={() => setSorteioModal(null)}
-          onSave={saveSorteio}
-        />
-      )}
+        {sorteioModal && (
+          <SorteioModal
+            key={sorteioModal.draw?.id ?? 'novo'}
+            draw={sorteioModal.draw}
+            existingIds={existingIds}
+            onClose={() => setSorteioModal(null)}
+            onSave={saveSorteio}
+          />
+        )}
+      </Suspense>
 
       {confirm && <ConfirmModal confirm={confirm} onClose={() => setConfirm(null)} />}
 

@@ -1,6 +1,46 @@
-/* Service worker: recebe as notificações push e abre o app ao tocar. */
+/* Service worker: cache do app (abre rápido e funciona offline) + notificações push. */
+const VERSAO = 'lotomania-v2';
+const ESTATICOS = `${VERSAO}-estaticos`;
+
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (!k.startsWith(VERSAO)) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // Dados do Supabase: nunca cachear aqui (o app tem cache próprio e sincronização)
+  if (url.hostname.endsWith('supabase.co')) return;
+
+  // Página: rede primeiro (pega versão nova), cache se estiver offline
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req)
+        .then(r => { const c = r.clone(); caches.open(ESTATICOS).then(ca => ca.put(req, c)); return r; })
+        .catch(() => caches.match(req).then(r => r || caches.match(new URL('./', self.registration.scope))))
+    );
+    return;
+  }
+
+  // Arquivos com hash no nome, ícones e fontes: cache primeiro (nunca mudam)
+  const imutavel =
+    (url.origin === self.location.origin && /\/(assets|icons)\//.test(url.pathname)) ||
+    url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  if (imutavel) {
+    e.respondWith(
+      caches.match(req).then(hit => hit || fetch(req).then(r => {
+        if (r.ok || r.type === 'opaque') { const c = r.clone(); caches.open(ESTATICOS).then(ca => ca.put(req, c)); }
+        return r;
+      }))
+    );
+  }
+});
 
 self.addEventListener('push', e => {
   let data = {};

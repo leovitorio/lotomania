@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,900;1,900&family=JetBrains+Mono:wght@500;700&display=swap');
 
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 
@@ -603,3 +602,31 @@ select option{background:#fff;}
 /* Data do sorteio no card */
 .draw-number .draw-data{ text-transform:none; letter-spacing:0; font-size:.56rem; margin-top:2px; color:var(--muted); font-weight:500; }
 .sininho-item b em{ font-style:normal; font-weight:500; color:var(--muted); }
+
+/* ═══════════════════════════════════════
+   SCROLL INFINITO + PERFORMANCE DA LISTA
+═══════════════════════════════════════ */
+/* Cards fora da tela não são desenhados pelo navegador (virtualização nativa) */
+.draw-card{ content-visibility:auto; contain-intrinsic-size:auto 56px; }
+.lista-fim{ text-align:center; padding:16px 0 8px; font-size:.75rem; color:var(--muted2); }
+
+/* ═══════════════════════════════════════
+   BOTÃO INSTALAR (topo)
+═══════════════════════════════════════ */
+.instalar{ position:relative; flex-shrink:0; margin-left:8px; }
+.instalar-btn{
+  display:flex; align-items:center; gap:6px; height:34px; padding:0 12px;
+  background:var(--orange); color:#fff; border:none; border-radius:8px; cursor:pointer;
+  font-family:inherit; font-size:.8rem; font-weight:700; transition:background .15s;
+}
+.instalar-btn:hover{ background:var(--orange-lt); }
+.instalar-dica{
+  position:absolute; right:0; top:42px; width:260px; background:#fff; border:1px solid var(--border);
+  border-radius:var(--radius); box-shadow:0 8px 30px rgba(0,0,0,.15); padding:12px 14px; z-index:500;
+  font-size:.78rem; color:var(--text);
+}
+.instalar-dica ol{ margin:8px 0 0 18px; line-height:1.6; }
+@media(max-width:480px){
+  .instalar-btn{ padding:0 9px; }
+  .instalar-txt{ display:none; }
+}

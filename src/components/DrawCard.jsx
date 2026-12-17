@@ -1,8 +1,9 @@
+import { memo } from 'react';
 import { pad2, pad4 } from '../lib/draws.js';
 import { PREMIO_CLASS, PREMIO_COR } from '../lib/constants.js';
 
 /** Card de um concurso. Com `jogoSet`, destaca os acertos e a faixa de prêmio. */
-export default function DrawCard({ draw, jogoSet, onOpen }) {
+function DrawCard({ draw, jogoSet, onOpen }) {
   if (!jogoSet) {
     return (
       <div className="draw-card" onClick={() => onOpen(draw.id)} title="Ver atraso dos números">
@@ -38,3 +39,5 @@ export default function DrawCard({ draw, jogoSet, onOpen }) {
     </div>
   );
 }
+
+export default memo(DrawCard);

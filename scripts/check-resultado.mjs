@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import postgres from 'postgres';
 import * as webpush from 'web-push';
-import { pad2, pad4, parseDraws, serializeDraws } from '../src/lib/draws.js';
+import { pad2, pad4 } from '../src/lib/draws.js';
 import { VAPID_PUBLIC_KEY } from '../src/lib/vapid.js';
 
 if (fs.existsSync('.env')) process.loadEnvFile('.env');
@@ -76,10 +76,8 @@ try {
   if (TESTE) {
     await notificar(sql, { title: '🔔 Lotomania', body: 'Notificações funcionando! Você será avisado quando sair resultado.', url: APP_URL, tag: 'teste' });
   } else {
-    const [linha] = await sql`select conteudo from public.lotomania_resultados where id = 1`;
-    const existentes = parseDraws(linha?.conteudo || '');
-    const ids = new Set(existentes.map(d => d.id));
-    const maxId = existentes.reduce((m, d) => Math.max(m, d.id), 0);
+    const ids = new Set((await sql`select id from public.lotomania_sorteios`).map(r => r.id));
+    const maxId = Math.max(0, ...ids);
 
     const ultimo = await buscarConcurso();
     if (!ultimo) throw new Error('Nenhuma fonte de resultado respondeu.');
@@ -99,8 +97,8 @@ try {
       }
 
       if (novos.length && !SIMULAR) {
-        const todos = [...existentes, ...novos.map(({ id, nums, data }) => (data ? { id, nums, data } : { id, nums }))].sort((a, b) => a.id - b.id);
-        await sql`update public.lotomania_resultados set conteudo = ${serializeDraws(todos)}, atualizado_em = now() where id = 1`;
+        const linhas = novos.map(d => ({ id: d.id, numeros: d.nums, data: d.data ? d.data.split('/').reverse().join('-') : null }));
+        await sql`insert into public.lotomania_sorteios ${sql(linhas, 'id', 'numeros', 'data')} on conflict (id) do nothing`;
         console.log(`Salvo no Supabase: ${novos.length} concurso(s) novo(s).`);
 
         const ult = novos[novos.length - 1];

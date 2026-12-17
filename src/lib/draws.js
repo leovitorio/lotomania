@@ -124,7 +124,7 @@ export function computeConsecutivos(base) {
   for (let i = 0; i < base.length; i++) {
     base[i].nums.forEach(n => {
       total[n]++;
-      if (i > 0 && base[i - 1].nums.includes(n)) consec[n]++;
+      if (i > 0 && (base[i - 1]._numSet || new Set(base[i - 1].nums)).has(n)) consec[n]++;
     });
   }
   const ranking = ALL_NUMS.map(n => ({

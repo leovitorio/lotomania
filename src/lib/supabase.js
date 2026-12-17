@@ -52,21 +52,10 @@ export async function sbDelete(table, id) {
   }
 }
 
-/* ── Resultados (linha única id=1 com o .txt inteiro) ── */
-export const fetchResultados = () =>
-  sbGet('lotomania_resultados', '?id=eq.1&select=conteudo,atualizado_em');
-
-/** Só a data da última atualização (leve), para saber se precisa recarregar. */
-export const fetchResultadosData = () =>
-  sbGet('lotomania_resultados', '?id=eq.1&select=atualizado_em');
-
-export const saveResultados = conteudo =>
-  sbUpsert('lotomania_resultados', { id: 1, conteudo, atualizado_em: new Date().toISOString() });
-
 /* ── Jogos ── */
 export async function fetchJogos() {
   const data = await sbGet('lotomania_jogos', '?order=id.asc');
-  if (!Array.isArray(data)) return [];
+  if (!Array.isArray(data)) return null; // falhou: mantém o cache local
   return data.map(j => ({ id: j.id, nome: j.nome, nums: j.numeros, criadoEm: j.criado_em }));
 }
 
@@ -91,4 +80,63 @@ export async function saveSubscription(sub) {
     console.error('saveSubscription network:', e);
     return false;
   }
+}
+
+/* ═══════════════════════════════════════
+   SORTEIOS — uma linha por concurso (tabela lotomania_sorteios)
+═══════════════════════════════════════ */
+const PAGINA = 1000; // limite de linhas por pedido do Supabase
+
+const isoParaBr = iso => (iso ? iso.split('-').reverse().join('/') : undefined);
+const brParaIso = br => (br ? br.split('/').reverse().join('-') : null);
+
+const linhaParaDraw = r => (r.data ? { id: r.id, nums: r.numeros, data: isoParaBr(r.data) } : { id: r.id, nums: r.numeros });
+const drawParaLinha = d => ({ id: d.id, numeros: d.nums, data: brParaIso(d.data) });
+
+/** { versao, total } — consulta levíssima para saber se algo mudou. */
+export async function fetchVersaoSorteios() {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/lotomania_sorteios_versao`, { method: 'POST', headers: SB_HDR, body: '{}' });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Todos os concursos (em blocos paralelos) ou só os alterados depois de `desde`. */
+export async function fetchSorteios({ total = 0, desde = null } = {}) {
+  const base = `${SB_URL}/rest/v1/lotomania_sorteios?select=id,numeros,data&order=id`;
+  const filtro = desde ? `&atualizado_em=gt.${encodeURIComponent(desde)}` : '';
+  const paginas = desde ? 1 : Math.max(1, Math.ceil(total / PAGINA));
+  const resps = await Promise.all(
+    Array.from({ length: paginas }, async (_, i) => {
+      const r = await fetch(`${base}${filtro}&limit=${PAGINA}&offset=${i * PAGINA}`, { headers: SB_HDR });
+      if (!r.ok) throw new Error(`fetchSorteios HTTP ${r.status}`);
+      return r.json();
+    })
+  );
+  const linhas = resps.flat();
+  // Delta com mais de 1000 alterações: busca o restante
+  if (desde && linhas.length === PAGINA) return fetchSorteios({ total: total || PAGINA * 2 });
+  return linhas.map(linhaParaDraw);
+}
+
+/** Grava (insere ou atualiza) concursos, em blocos. */
+export async function upsertSorteios(draws) {
+  for (let i = 0; i < draws.length; i += 500) {
+    const r = await fetch(`${SB_URL}/rest/v1/lotomania_sorteios`, {
+      method: 'POST',
+      headers: { ...SB_HDR, Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(draws.slice(i, i + 500).map(drawParaLinha)),
+    }).catch(() => null);
+    if (!r?.ok) {
+      if (r) showToast(`⚠️ Supabase erro ${r.status}`);
+      return false;
+    }
+  }
+  return true;
+}
+
+export async function deleteSorteio(id) {
+  return sbDelete('lotomania_sorteios', id);
 }

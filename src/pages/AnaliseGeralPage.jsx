@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import ClassificacaoBloco from '../components/ClassificacaoBloco.jsx';
 import { ALL_NUMS, computeConsecutivos, pad2 } from '../lib/draws.js';
 import { COR_FAIXAS, GRUPOS, corPorPct } from '../lib/constants.js';
@@ -91,7 +91,7 @@ function Consecutivos({ base }) {
   );
 }
 
-export default function AnaliseGeralPage({ active, draws }) {
+function AnaliseGeralPage({ active, draws }) {
   const [qtdRaw, setQtdRaw] = useState('');
   const qtd = parseInt(qtdRaw);
   const base = useMemo(() => (!qtd || qtd <= 0 ? draws : draws.slice(-qtd)), [draws, qtd]);
@@ -129,3 +129,5 @@ export default function AnaliseGeralPage({ active, draws }) {
     </div>
   );
 }
+
+export default memo(AnaliseGeralPage);

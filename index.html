@@ -5,13 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lotomania</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="preconnect" href="https://gkrcfnnhbxrcxnyjnukw.supabase.co" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,900;1,900&family=JetBrains+Mono:wght@500;700&display=swap">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <meta name="theme-color" content="#F7941D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lotomania">
+<style>
+  /* Tela de abertura: aparece antes do app carregar e some quando telas e dados estão prontos */
+  #splash{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#fff;transition:opacity .35s ease,visibility .35s}
+  #splash.saindo{opacity:0;visibility:hidden}
+  #splash svg{width:96px;height:96px;overflow:visible}
+  #splash .b{transform-box:fill-box;transform-origin:center;animation:splashBola 1.2s ease-in-out infinite}
+  #splash .b2{animation-delay:.15s}#splash .b3{animation-delay:.45s}#splash .b4{animation-delay:.3s}
+  #splash .c{transform-box:fill-box;transform-origin:center;animation:splashCentro 1.2s ease-in-out infinite}
+  #splash .nome{font-family:Inter,system-ui,sans-serif;font-weight:900;font-style:italic;font-size:1.25rem;letter-spacing:.06em;color:#F7941D;text-transform:uppercase}
+  #splash .pontos span{display:inline-block;width:6px;height:6px;margin:0 3px;border-radius:50%;background:#F7941D;opacity:.25;animation:splashPonto 1s infinite}
+  #splash .pontos span:nth-child(2){animation-delay:.2s}#splash .pontos span:nth-child(3){animation-delay:.4s}
+  @keyframes splashBola{0%,100%{transform:scale(1)}50%{transform:scale(.72)}}
+  @keyframes splashCentro{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.9) rotate(180deg)}}
+  @keyframes splashPonto{0%,100%{opacity:.25}50%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){#splash *{animation:none!important}}
+</style>
 </head>
 <body>
+  <div id="splash" role="status" aria-label="Carregando">
+    <svg viewBox="0 0 28 28" fill="none">
+      <circle class="b b1" cx="8.5" cy="8.5" r="7" fill="#F7941D" opacity=".9"/>
+      <circle class="b b2" cx="19.5" cy="8.5" r="7" fill="#F7941D" opacity=".6"/>
+      <circle class="b b3" cx="8.5" cy="19.5" r="7" fill="#F7941D" opacity=".5"/>
+      <circle class="b b4" cx="19.5" cy="19.5" r="7" fill="#F7941D" opacity=".75"/>
+      <circle class="c" cx="14" cy="14" r="3.5" fill="#F7941D" opacity=".35"/>
+    </svg>
+    <div class="nome">Lotomania</div>
+    <div class="pontos"><span></span><span></span><span></span></div>
+  </div>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

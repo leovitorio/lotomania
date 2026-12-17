@@ -1,6 +1,7 @@
+import { memo } from 'react';
 import { pad2 } from '../lib/draws.js';
 
-export default function JogosPage({ active, jogos, onNovo, onEditar, onExcluir, onUsar }) {
+function JogosPage({ active, jogos, onNovo, onEditar, onExcluir, onUsar }) {
   return (
     <div className={`page${active ? ' active' : ''}`}>
       <div className="jogos-header">
@@ -36,3 +37,5 @@ export default function JogosPage({ active, jogos, onNovo, onEditar, onExcluir, 
     </div>
   );
 }
+
+export default memo(JogosPage);

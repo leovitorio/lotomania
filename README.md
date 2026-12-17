@@ -2,6 +2,15 @@
 
 App de resultados, atraso e análise da Lotomania — React + Vite, dados no Supabase.
 
+## Desempenho
+
+- Uma linha por concurso (`lotomania_sorteios`): salvar envia só o concurso alterado.
+- O app abre instantaneamente com o cache do aparelho e sincroniza em segundo plano,
+  baixando só o que mudou (função `lotomania_sorteios_versao` + filtro por `atualizado_em`).
+- Gravação otimista: a tela muda na hora e desfaz se o servidor recusar.
+- Scroll infinito + `content-visibility` (cards fora da tela não são desenhados).
+- Telas pesadas carregadas sob demanda; service worker guarda os arquivos do app (abre offline).
+
 ## Rodar localmente
 
 ```bash

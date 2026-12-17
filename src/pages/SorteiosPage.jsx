@@ -1,29 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import DrawCard from '../components/DrawCard.jsx';
-import Pagination from '../components/Pagination.jsx';
 import { computeStats, filterDraws, pad4 } from '../lib/draws.js';
 import { LEGENDA_PREMIOS, PREMIO_BG, PREMIO_COR, PREMIO_MSG } from '../lib/constants.js';
-
-function DropZone({ onFile }) {
-  const [dragOver, setDragOver] = useState(false);
-  return (
-    <div
-      className={`drop-zone${dragOver ? ' drag-over' : ''}`}
-      onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={e => {
-        e.preventDefault();
-        setDragOver(false);
-        if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]);
-      }}
-    >
-      <input type="file" accept=".txt" onChange={e => e.target.files[0] && onFile(e.target.files[0])} />
-      <div className="drop-icon">📂</div>
-      <strong>Selecione o arquivo de resultados</strong>
-      <p>Arraste ou clique para escolher o .txt</p>
-    </div>
-  );
-}
 
 function StatsBar({ stats }) {
   return (
@@ -81,15 +59,17 @@ function LegendaPremiacao({ draws, jogoSet }) {
   );
 }
 
-export default function SorteiosPage({
-  active, draws, jogoAtivo, onClearJogo, onOpenDraw, onAddSorteio, onLoadFile, onUpdateFile,
+const LOTE = 30; // cards carregados por vez no scroll infinito
+
+function SorteiosPage({
+  active, draws, jogoAtivo, onClearJogo, onOpenDraw, onAddSorteio,
 }) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');          // busca com debounce
   const [order, setOrder] = useState('desc');
-  const [perPageRaw, setPerPageRaw] = useState('30');
-  const [page, setPage] = useState(1);
+  const [visiveis, setVisiveis] = useState(LOTE);
   const pageRef = useRef(null);
+  const sentinelaRef = useRef(null);
 
   // Debounce do campo de busca
   useEffect(() => {
@@ -97,31 +77,37 @@ export default function SorteiosPage({
     return () => clearTimeout(t);
   }, [search]);
 
-  const perPage = Math.max(10, parseInt(perPageRaw) || 30);
   const filtered = useMemo(() => filterDraws(draws, query, order), [draws, query, order]);
   const stats = useMemo(() => computeStats(draws), [draws]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
-  const current = Math.min(page, totalPages);
-  const slice = filtered.slice((current - 1) * perPage, current * perPage);
+  const slice = filtered.slice(0, visiveis);
+  const temMais = visiveis < filtered.length;
 
-  // Mudou filtro/ordem/dados: volta à página 1 e sai do modo "comparar jogo"
+  // Mudou a busca/ordem: volta ao topo com o primeiro lote e sai do modo "comparar jogo"
   useEffect(() => {
-    setPage(1);
+    setVisiveis(LOTE);
+    pageRef.current?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
     onClearJogo();
-  }, [draws, query, order, perPage, onClearJogo]);
+  }, [query, order, onClearJogo]);
 
-  const goPage = n => {
-    if (n < 1 || n > totalPages) return;
-    setPage(n);
-    pageRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  // Scroll infinito: ao chegar perto do fim da lista, carrega o próximo lote
+  useEffect(() => {
+    const alvo = sentinelaRef.current;
+    if (!alvo || !temMais || !active) return;
+    const obs = new IntersectionObserver(
+      ([e]) => { if (e.isIntersecting) setVisiveis(v => v + LOTE); },
+      { rootMargin: '600px 0px' }
+    );
+    obs.observe(alvo);
+    return () => obs.disconnect();
+  }, [temMais, active, slice.length]);
 
-  const jogoSet = jogoAtivo ? new Set(jogoAtivo.nums) : null;
+  const jogoSet = useMemo(() => (jogoAtivo ? new Set(jogoAtivo.nums) : null), [jogoAtivo]);
   const hasData = draws.length > 0;
 
   return (
     <div ref={pageRef} className={`page${active ? ' active' : ''}`}>
-      {!hasData && <DropZone onFile={onLoadFile} />}
+      {!hasData && <div className="empty-msg">Nenhum sorteio ainda. Os resultados são buscados automaticamente após cada sorteio.</div>}
 
       {hasData && stats && <StatsBar stats={stats} />}
 
@@ -132,19 +118,7 @@ export default function SorteiosPage({
             <option value="desc">Mais recentes primeiro</option>
             <option value="asc">Mais antigos primeiro</option>
           </select>
-          <input
-            type="number" value={perPageRaw} min="10" max="200" step="10" title="Por página"
-            onChange={e => setPerPageRaw(e.target.value)}
-          />
           <button className="btn btn-ghost" onClick={onAddSorteio} title="Adicionar sorteio manualmente">＋ Sorteio</button>
-          <label className="btn btn-ghost" style={{ cursor: 'pointer', position: 'relative', overflow: 'hidden' }} title="Substituir pelo arquivo atualizado">
-            🔄 Atualizar
-            <input
-              type="file" accept=".txt"
-              onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) onUpdateFile(f); }}
-              style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }}
-            />
-          </label>
         </div>
       )}
 
@@ -155,7 +129,13 @@ export default function SorteiosPage({
           ? slice.map(d => <DrawCard key={d.id} draw={d} jogoSet={jogoSet} onOpen={onOpenDraw} />)
           : hasData && <div className="empty-msg">Nenhum sorteio encontrado.</div>}
       </div>
-      <Pagination page={current} totalPages={totalPages} totalItems={filtered.length} onChange={goPage} />
+      {hasData && filtered.length > 0 && (
+        <div ref={sentinelaRef} className="lista-fim">
+          {temMais ? 'Carregando mais…' : `${filtered.length.toLocaleString('pt-BR')} sorteio(s) — fim da lista`}
+        </div>
+      )}
     </div>
   );
 }
+
+export default memo(SorteiosPage);

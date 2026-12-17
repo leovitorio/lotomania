@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { pad2 } from '../lib/draws.js';
 
 /* Dimensões dos dois usos: aba "Análise" de um sorteio e tela "Análise Geral". */
@@ -53,7 +54,7 @@ function Grupo({ label, cor, corLabel, nums, pct, texto, borda, dotBorda, v, var
 }
 
 /** Divide `nums` entre grupo A e B conforme `grupo` (ver GRUPOS em constants.js). */
-export default function ClassificacaoBloco({ grupo: g, nums, variante = 'sorteio' }) {
+function ClassificacaoBloco({ grupo: g, nums, variante = 'sorteio' }) {
   const v = VARIANTES[variante];
   const base = g.filtro ? nums.filter(g.filtro) : nums;
   const grupoA = base.filter(g.simA);
@@ -103,3 +104,5 @@ export default function ClassificacaoBloco({ grupo: g, nums, variante = 'sorteio
     </div>
   );
 }
+
+export default memo(ClassificacaoBloco);
