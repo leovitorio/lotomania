@@ -56,6 +56,10 @@ export async function sbDelete(table, id) {
 export const fetchResultados = () =>
   sbGet('lotomania_resultados', '?id=eq.1&select=conteudo,atualizado_em');
 
+/** Só a data da última atualização (leve), para saber se precisa recarregar. */
+export const fetchResultadosData = () =>
+  sbGet('lotomania_resultados', '?id=eq.1&select=atualizado_em');
+
 export const saveResultados = conteudo =>
   sbUpsert('lotomania_resultados', { id: 1, conteudo, atualizado_em: new Date().toISOString() });
 

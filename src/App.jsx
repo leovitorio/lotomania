@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Sidebar, { PAGES } from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import Toast from './components/Toast.jsx';
@@ -11,7 +11,7 @@ import AtrasoModal from './modals/AtrasoModal.jsx';
 import JogoModal from './modals/JogoModal.jsx';
 import SorteioModal from './modals/SorteioModal.jsx';
 import { ALL_NUMS, createDrawIndex, pad4, parseDraws, prepareDraws, serializeDraws } from './lib/draws.js';
-import { fetchJogos, fetchResultados, removeJogo, saveJogo, saveResultados } from './lib/supabase.js';
+import { fetchJogos, fetchResultados, fetchResultadosData, removeJogo, saveJogo, saveResultados } from './lib/supabase.js';
 import { showToast } from './lib/toast.js';
 import { celebrarJackpot } from './lib/celebracao.js';
 
@@ -31,6 +31,9 @@ export default function App() {
   const [jogoModal, setJogoModal] = useState(null);  // { jogo } — jogo null = novo
   const [sorteioModal, setSorteioModal] = useState(null); // { draw } — draw null = novo
   const [confirm, setConfirm] = useState(null);
+  const atualizadoEm = useRef(null); // data da versão dos resultados que está na tela
+  const qtdNaTela = useRef(0);
+  qtdNaTela.current = draws.length;
 
   const index = useMemo(() => createDrawIndex(draws), [draws]);
   const atrasoDraw = atrasoId !== null ? draws.find(d => d.id === atrasoId) : null;
@@ -49,6 +52,7 @@ export default function App() {
       const sb = await fetchResultados();
       if (cancelled) return;
       if (sb && sb.length && sb[0].conteudo) {
+        atualizadoEm.current = sb[0].atualizado_em;
         setStorage(storageOk(new Date(sb[0].atualizado_em).toLocaleString('pt-BR')));
         setDraws(prepareDraws(parseDraws(sb[0].conteudo)));
         showToast('✓ Dados carregados do Supabase');
@@ -58,6 +62,38 @@ export default function App() {
       }
     })();
     return () => { cancelled = true; };
+  }, []);
+
+  /* ── Atualização automática: a cada 5 min e ao voltar para o app ── */
+  useEffect(() => {
+    let rodando = false;
+    const conferir = async () => {
+      if (rodando || document.visibilityState !== 'visible') return;
+      rodando = true;
+      try {
+        const meta = await fetchResultadosData();
+        const nova = meta?.[0]?.atualizado_em;
+        if (!nova || nova === atualizadoEm.current) return;
+        const sb = await fetchResultados();
+        if (!sb?.[0]?.conteudo) return;
+        const lista = prepareDraws(parseDraws(sb[0].conteudo));
+        atualizadoEm.current = sb[0].atualizado_em;
+        setStorage(storageOk(new Date(sb[0].atualizado_em).toLocaleString('pt-BR')));
+        const novos = lista.length - qtdNaTela.current;
+        setDraws(lista);
+        if (novos > 0) showToast(`🎱 ${novos} concurso(s) novo(s) carregado(s)`);
+      } finally {
+        rodando = false;
+      }
+    };
+    const timer = setInterval(conferir, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', conferir);
+    window.addEventListener('focus', conferir);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', conferir);
+      window.removeEventListener('focus', conferir);
+    };
   }, []);
 
   /* ── Esc fecha modais ── */
